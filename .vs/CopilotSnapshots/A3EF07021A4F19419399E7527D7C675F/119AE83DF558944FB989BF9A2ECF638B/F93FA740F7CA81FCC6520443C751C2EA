@@ -1,0 +1,39 @@
+﻿using Simafich2._0.Models;
+using System.Windows.Forms;
+
+namespace Simafich2._0
+{
+    public class FormAgregarCliente : Form
+    {
+        public Cliente Cliente { get; private set; } = new();
+        private TextBox txtNombre = new();
+        private TextBox txtTelefono = new();
+        private TextBox txtEmail = new();
+        private TextBox txtDireccion = new();
+        private Button btnAceptar = new();
+
+        public FormAgregarCliente()
+        {
+            Text = "Agregar Cliente";
+            Size = new System.Drawing.Size(300, 250);
+            var lblNombre = new Label { Text = "Nombre", Top = 20, Left = 10 };
+            txtNombre.Top = 40; txtNombre.Left = 10; txtNombre.Width = 250;
+            var lblTelefono = new Label { Text = "Teléfono", Top = 70, Left = 10 };
+            txtTelefono.Top = 90; txtTelefono.Left = 10; txtTelefono.Width = 250;
+            var lblEmail = new Label { Text = "Email", Top = 120, Left = 10 };
+            txtEmail.Top = 140; txtEmail.Left = 10; txtEmail.Width = 250;
+            var lblDireccion = new Label { Text = "Dirección", Top = 170, Left = 10 };
+            txtDireccion.Top = 190; txtDireccion.Left = 10; txtDireccion.Width = 250;
+            btnAceptar.Text = "Aceptar"; btnAceptar.Top = 220; btnAceptar.Left = 10;
+            btnAceptar.Click += (s, e) => {
+                Cliente.Nombre = txtNombre.Text;
+                Cliente.Telefono = txtTelefono.Text;
+                Cliente.Email = txtEmail.Text;
+                Cliente.Direccion = txtDireccion.Text;
+                DialogResult = DialogResult.OK;
+                Close();
+            };
+            Controls.AddRange(new Control[] { lblNombre, txtNombre, lblTelefono, txtTelefono, lblEmail, txtEmail, lblDireccion, txtDireccion, btnAceptar });
+        }
+    }
+}

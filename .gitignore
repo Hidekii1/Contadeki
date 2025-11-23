@@ -1,0 +1,10 @@
+bin/
+obj/
+artifacts/
+packages/
+_ReSharper.*
+*.user
+*.suo
+*.userprefs
+*DS_Store
+*.sln.ide
