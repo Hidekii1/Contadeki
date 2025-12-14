@@ -1,28 +1,25 @@
 # Simafich2.0
 
-Simafich2.0 es un programa de facturaci髇 para el servicio t閏nico Telimagen, especializado en la reparaci髇 de televisores, audio, hi-fi, ordenadores y otros dispositivos electr髇icos.
+Simafich2.0 es un programa de facturaci贸n para el servicio t茅cnico Telimagen, especializado en la reparaci贸n de televisores, audio, hi-fi, ordenadores y otros dispositivos electr贸nicos.
 
 ## Estructura del proyecto
 
-- `src/` - C骴igo principal del producto
+- `src/` - C贸digo principal del producto
 - `tests/` - Proyectos de pruebas
-- `docs/` - Documentaci髇
+- `docs/` - Documentaci贸n
 - `samples/` - Proyectos de ejemplo
-- `lib/` - Librer韆s que nunca estar醤 en un paquete NuGet
+- `lib/` - Librer铆as que nunca estar谩n en un paquete NuGet
 - `artifacts/` - Salida de compilaciones
 - `packages/` - Paquetes NuGet
 - `build/` - Scripts y personalizaciones de build
 
-## Caracter韘ticas principales
-- Gesti髇 de clientes
-- Gesti髇 de facturas
-- Registro de servicios t閏nicos realizados
-- Generaci髇 de facturas en PDF
+## Caracter铆sticas principales
+- Gesti贸n de clientes
+- Gesti贸n de facturas
+- Registro de servicios t茅cnicos realizados
+- Generaci贸n de facturas en PDF
 
-## Instalaci髇 y uso
+## Instalaci贸n y uso
 1. Clona el repositorio
-2. Abre la soluci髇 en Visual Studio
+2. Abre la soluci贸n en Visual Studio
 3. Compila y ejecuta el proyecto principal en `src/Simafich2.0`
-
-## Licencia
-MIT
