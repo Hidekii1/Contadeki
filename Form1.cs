@@ -1,5 +1,6 @@
 using Simafich2.Models;
 using System.Collections.Generic;
+using System.Linq;
 using System.Windows.Forms;
 
 namespace Simafich2
@@ -7,7 +8,7 @@ namespace Simafich2
     public partial class Form1 : Form
     {
         private List<Entorno> entornos = new();
-        private Entorno entornoActivo;
+        private Entorno? entornoActivo;
 
         public Form1()
         {
@@ -15,6 +16,8 @@ namespace Simafich2
             InicializarEntornosDemo();
             InicializarGestionEntornos();
             ActualizarListados();
+            // Actualizar facturas cuando se selecciona un cliente
+            listBoxClientes.SelectedIndexChanged += (s, e) => ActualizarFacturas();
             btnAgregarCliente.Click += BtnAgregarCliente_Click;
             btnAgregarFactura.Click += BtnAgregarFactura_Click;
             btnVerFactura.Click += BtnVerFactura_Click;
@@ -117,13 +120,34 @@ namespace Simafich2
             listBoxClientes.DataSource = entornoActivo.Clientes;
             listBoxClientes.DisplayMember = "Nombre";
 
+            // Mostrar facturas filtradas según el cliente seleccionado
+            ActualizarFacturas();
+        }
+
+        private void ActualizarFacturas()
+        {
+            if (entornoActivo == null) return;
             listBoxFacturas.DataSource = null;
-            listBoxFacturas.DataSource = entornoActivo.Facturas;
+            if (listBoxClientes.SelectedItem is Cliente cliente)
+            {
+                var facturasCliente = entornoActivo.Facturas.Where(f => f.ClienteId == cliente.Id).ToList();
+                listBoxFacturas.DataSource = facturasCliente;
+            }
+            else
+            {
+                listBoxFacturas.DataSource = entornoActivo.Facturas.ToList();
+            }
             listBoxFacturas.DisplayMember = "Id";
         }
 
-        private void BtnAgregarCliente_Click(object sender, EventArgs e)
+        private void BtnAgregarCliente_Click(object? sender, EventArgs e)
         {
+            if (entornoActivo == null)
+            {
+                MessageBox.Show("Selecciona un entorno activo.");
+                return;
+            }
+
             var form = new FormAgregarCliente();
             if (form.ShowDialog() == DialogResult.OK)
             {
@@ -134,8 +158,14 @@ namespace Simafich2
             }
         }
 
-        private void BtnAgregarFactura_Click(object sender, EventArgs e)
+        private void BtnAgregarFactura_Click(object? sender, EventArgs e)
         {
+            if (entornoActivo == null)
+            {
+                MessageBox.Show("Selecciona un entorno activo.");
+                return;
+            }
+
             if (listBoxClientes.SelectedItem is Cliente cliente)
             {
                 var form = new FormAgregarFactura(cliente);
@@ -154,11 +184,22 @@ namespace Simafich2
             }
         }
 
-        private void BtnVerFactura_Click(object sender, EventArgs e)
+        private void BtnVerFactura_Click(object? sender, EventArgs e)
         {
+            if (entornoActivo == null)
+            {
+                MessageBox.Show("Selecciona un entorno activo.");
+                return;
+            }
+
             if (listBoxFacturas.SelectedItem is Factura factura)
             {
                 var cliente = entornoActivo.Clientes.Find(c => c.Id == factura.ClienteId);
+                if (cliente == null)
+                {
+                    MessageBox.Show("Cliente de la factura no encontrado.");
+                    return;
+                }
                 var form = new FormDetalleFactura(factura, cliente);
                 form.ShowDialog();
             }
@@ -168,8 +209,14 @@ namespace Simafich2
             }
         }
 
-        private void BtnQuitarCliente_Click(object sender, EventArgs e)
+        private void BtnQuitarCliente_Click(object? sender, EventArgs e)
         {
+            if (entornoActivo == null)
+            {
+                MessageBox.Show("Selecciona un entorno activo.");
+                return;
+            }
+
             if (listBoxClientes.SelectedItem is Cliente cliente)
             {
                 var facturasCliente = entornoActivo.Facturas.FindAll(f => f.ClienteId == cliente.Id);
@@ -191,8 +238,14 @@ namespace Simafich2
             }
         }
 
-        private void BtnBorrarFactura_Click(object sender, EventArgs e)
+        private void BtnBorrarFactura_Click(object? sender, EventArgs e)
         {
+            if (entornoActivo == null)
+            {
+                MessageBox.Show("Selecciona un entorno activo.");
+                return;
+            }
+
             if (listBoxFacturas.SelectedItem is Factura factura)
             {
                 var confirm = MessageBox.Show($"¿Seguro que desea borrar la factura #{factura.Id}?", "Confirmar eliminación", MessageBoxButtons.YesNo, MessageBoxIcon.Warning);
