@@ -9,3 +9,6 @@ _ReSharper.*
 *.userprefs
 *DS_Store
 *.sln.ide
+
+*-lock.json
+.agents

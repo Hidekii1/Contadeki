@@ -1,264 +1,328 @@
+using Microsoft.VisualBasic;
 using Simafich2.Models;
-using System.Collections.Generic;
-using System.Linq;
-using System.Windows.Forms;
 
-namespace Simafich2
+namespace Simafich2;
+
+/// <summary>Gestiona los entornos, los clientes y las facturas de la aplicaci贸n.</summary>
+public partial class Form1 : Form
 {
-    public partial class Form1 : Form
+    private Entorno? EntornoActivo => comboEntornos.SelectedItem as Entorno;
+    private Cliente? ClienteSeleccionado => listBoxClientes.SelectedItem as Cliente;
+
+    /// <summary>Inicializa el formulario principal con los datos de demostraci贸n.</summary>
+    public Form1()
     {
-        private List<Entorno> entornos = new();
-        private Entorno? entornoActivo;
+        InitializeComponent();
 
-        public Form1()
+        ListControl[] listados = [comboEntornos, listBoxClientes, listBoxFacturas];
+        foreach (var listado in listados)
         {
-            InitializeComponent();
-            InicializarEntornosDemo();
-            InicializarGestionEntornos();
-            ActualizarListados();
-            // Actualizar facturas cuando se selecciona un cliente
-            listBoxClientes.SelectedIndexChanged += (s, e) => ActualizarFacturas();
-            btnAgregarCliente.Click += BtnAgregarCliente_Click;
-            btnAgregarFactura.Click += BtnAgregarFactura_Click;
-            btnVerFactura.Click += BtnVerFactura_Click;
-            btnQuitarCliente.Click += BtnQuitarCliente_Click;
-            btnBorrarFactura.Click += BtnBorrarFactura_Click;
+            listado.FormattingEnabled = true;
+            listado.Format += FormatearElemento;
         }
 
-        private void InicializarEntornosDemo()
+        comboEntornos.SelectedIndexChanged += (_, _) => ActualizarClientes();
+        listBoxClientes.SelectedIndexChanged += AlSeleccionarCliente;
+        btnCrearEntorno.Click += CrearEntorno;
+        btnModificarEntorno.Click += ModificarEntorno;
+        btnEliminarEntorno.Click += EliminarEntorno;
+        btnAgregarCliente.Click += AgregarCliente;
+        btnQuitarCliente.Click += QuitarCliente;
+        btnAgregarFactura.Click += AgregarFactura;
+        btnVerFactura.Click += VerFactura;
+        btnBorrarFactura.Click += BorrarFactura;
+
+        comboEntornos.Items.AddRange(CrearEntornosDemo());
+        comboEntornos.SelectedIndex = 0;
+    }
+
+    private static Entorno[] CrearEntornosDemo()
+    {
+        var juan = new Cliente
         {
-            var entorno1 = new Entorno { Id = 1, Nombre = "Trabajo 1" };
-            entorno1.Clientes.Add(new Cliente { Id = 1, Nombre = "Juan P閞ez", Telefono1 = "600123456", Telefono2 = "600000000", Email = "juan@correo.com", Direccion = "Calle Falsa 123", NIF = "12345678A" });
-            entorno1.Clientes.Add(new Cliente { Id = 2, Nombre = "Ana L髉ez", Telefono1 = "600654321", Telefono2 = "600111111", Email = "ana@correo.com", Direccion = "Avenida Real 456", NIF = "87654321B" });
-            entorno1.Facturas.Add(new Factura
-            {
-                Id = 1,
-                ClienteId = 1,
-                FechaEntrada = DateTime.Today,
-                FechaSalida = DateTime.Today.AddDays(2),
-                NumeroAlbaran = "A001",
-                Nombre = "Juan P閞ez",
-                Direccion = "Calle Falsa 123",
-                Telefono1 = "600123456",
-                Telefono2 = "600000000",
-                NIF = "12345678A",
-                Marca = "Samsung",
-                Modelo = "QLED 55",
-                SintomasObservados = "No enciende",
-                ManoObra = 50,
-                Material = 30,
-                Lineas = new List<LineaFactura>
-                {
-                    new LineaFactura { Descripcion = "Reparaci髇 TV Samsung", Cantidad = 1, Precio = 80 },
-                    new LineaFactura { Descripcion = "Cable HDMI", Cantidad = 2, Precio = 10 }
-                },
-                Notas = "Cliente solicita revisi髇 urgente."
-            });
-            var entorno2 = new Entorno { Id = 2, Nombre = "Trabajo 2" };
-            entornos.Add(entorno1);
-            entornos.Add(entorno2);
-            entornoActivo = entorno1;
+            Id = 1,
+            Nombre = "Juan P茅rez",
+            Telefono1 = "600123456",
+            Telefono2 = "600000000",
+            Email = "juan@correo.com",
+            Direccion = "Calle Falsa 123",
+            NIF = "12345678A"
+        };
+        var ana = new Cliente
+        {
+            Id = 2,
+            Nombre = "Ana L贸pez",
+            Telefono1 = "600654321",
+            Telefono2 = "600111111",
+            Email = "ana@correo.com",
+            Direccion = "Avenida Real 456",
+            NIF = "87654321B"
+        };
+
+        var hoy = DateTime.Today;
+        var factura = new Factura
+        {
+            Id = 1,
+            ClienteId = juan.Id,
+            FechaEntrada = hoy,
+            FechaSalida = hoy.AddDays(2),
+            NumeroAlbaran = "A001",
+            Nombre = juan.Nombre,
+            Direccion = juan.Direccion,
+            Telefono1 = juan.Telefono1,
+            Telefono2 = juan.Telefono2,
+            NIF = juan.NIF,
+            Marca = "Samsung",
+            Modelo = "QLED 55",
+            SintomasObservados = "No enciende",
+            ManoObra = 50,
+            Material = 30,
+            Lineas =
+            [
+                new() { Descripcion = "Reparaci贸n TV Samsung", Cantidad = 1, Precio = 80 },
+                new() { Descripcion = "Cable HDMI", Cantidad = 2, Precio = 10 }
+            ],
+            Notas = "Cliente solicita revisi贸n urgente."
+        };
+
+        var entorno = new Entorno { Id = 1, Nombre = "Trabajo 1" };
+        entorno.Clientes.AddRange([juan, ana]);
+        entorno.Facturas.Add(factura);
+        return [entorno, new Entorno { Id = 2, Nombre = "Trabajo 2" }];
+    }
+
+    private static void FormatearElemento(object? sender, ListControlConvertEventArgs e) =>
+        e.Value = e.ListItem switch
+        {
+            Entorno entorno => entorno.Nombre,
+            Cliente cliente => cliente.Nombre,
+            Factura factura => factura.Id.ToString(),
+            _ => e.Value
+        };
+
+    private void CrearEntorno(object? sender, EventArgs e)
+    {
+        var nombre = Interaction.InputBox("Nombre del nuevo entorno:", "Crear entorno", "Nuevo entorno");
+        if (string.IsNullOrWhiteSpace(nombre))
+        {
+            return;
         }
 
-        private void InicializarGestionEntornos()
+        var items = comboEntornos.Items;
+        var id = items.Count > 0 && items[^1] is Entorno ultimo ? ultimo.Id + 1 : 1;
+        comboEntornos.SelectedIndex = items.Add(new Entorno { Id = id, Nombre = nombre });
+    }
+
+    private void ModificarEntorno(object? sender, EventArgs e)
+    {
+        if (EntornoActivo is not { } entorno)
         {
-            comboEntornos.DataSource = null;
-            comboEntornos.DataSource = entornos;
-            comboEntornos.DisplayMember = "Nombre";
-            comboEntornos.SelectedIndexChanged += (s, e) => {
-                entornoActivo = comboEntornos.SelectedItem as Entorno;
-                ActualizarListados();
-            };
-            btnCrearEntorno.Click += (s, e) => {
-                string nombre = Microsoft.VisualBasic.Interaction.InputBox("Nombre del nuevo entorno:", "Crear entorno", "Nuevo entorno");
-                if (!string.IsNullOrWhiteSpace(nombre))
-                {
-                    var nuevo = new Entorno { Id = entornos.Count > 0 ? entornos[^1].Id + 1 : 1, Nombre = nombre };
-                    entornos.Add(nuevo);
-                    comboEntornos.DataSource = null;
-                    comboEntornos.DataSource = entornos;
-                    comboEntornos.DisplayMember = "Nombre";
-                    comboEntornos.SelectedItem = nuevo;
-                }
-            };
-            btnModificarEntorno.Click += (s, e) => {
-                if (entornoActivo != null)
-                {
-                    string nombre = Microsoft.VisualBasic.Interaction.InputBox("Nuevo nombre del entorno:", "Modificar entorno", entornoActivo.Nombre);
-                    if (!string.IsNullOrWhiteSpace(nombre))
-                    {
-                        entornoActivo.Nombre = nombre;
-                        comboEntornos.DataSource = null;
-                        comboEntornos.DataSource = entornos;
-                        comboEntornos.DisplayMember = "Nombre";
-                        comboEntornos.SelectedItem = entornoActivo;
-                    }
-                }
-            };
-            btnEliminarEntorno.Click += (s, e) => {
-                if (entornoActivo != null)
-                {
-                    var confirm = MessageBox.Show($"縎eguro que desea eliminar el entorno '{entornoActivo.Nombre}'?", "Confirmar eliminaci髇", MessageBoxButtons.YesNo, MessageBoxIcon.Warning);
-                    if (confirm == DialogResult.Yes)
-                    {
-                        entornos.Remove(entornoActivo);
-                        comboEntornos.DataSource = null;
-                        comboEntornos.DataSource = entornos;
-                        comboEntornos.DisplayMember = "Nombre";
-                        entornoActivo = entornos.Count > 0 ? entornos[0] : null;
-                        comboEntornos.SelectedItem = entornoActivo;
-                        ActualizarListados();
-                    }
-                }
-            };
+            return;
         }
 
-        private void ActualizarListados()
+        var nombre = Interaction.InputBox("Nuevo nombre del entorno:", "Modificar entorno", entorno.Nombre);
+        if (string.IsNullOrWhiteSpace(nombre))
         {
-            if (entornoActivo == null) return;
-            listBoxClientes.DataSource = null;
-            listBoxClientes.DataSource = entornoActivo.Clientes;
-            listBoxClientes.DisplayMember = "Nombre";
-
-            // Mostrar facturas filtradas seg鷑 el cliente seleccionado
-            ActualizarFacturas();
+            return;
         }
 
-        private void ActualizarFacturas()
+        entorno.Nombre = nombre;
+        var indice = comboEntornos.SelectedIndex;
+        // Volver a insertar el elemento actualiza el texto incluso si solo cambian las may煤sculas.
+        comboEntornos.Items.RemoveAt(indice);
+        comboEntornos.Items.Insert(indice, entorno);
+        comboEntornos.SelectedIndex = indice;
+    }
+
+    private void EliminarEntorno(object? sender, EventArgs e)
+    {
+        if (EntornoActivo is not { } entorno ||
+            !ConfirmarEliminacion($"驴Seguro que desea eliminar el entorno '{entorno.Nombre}'?"))
         {
-            if (entornoActivo == null) return;
-            listBoxFacturas.DataSource = null;
-            if (listBoxClientes.SelectedItem is Cliente cliente)
-            {
-                var facturasCliente = entornoActivo.Facturas.Where(f => f.ClienteId == cliente.Id).ToList();
-                listBoxFacturas.DataSource = facturasCliente;
-            }
-            else
-            {
-                listBoxFacturas.DataSource = entornoActivo.Facturas.ToList();
-            }
-            listBoxFacturas.DisplayMember = "Id";
+            return;
         }
 
-        private void BtnAgregarCliente_Click(object? sender, EventArgs e)
+        comboEntornos.SelectedIndex = -1;
+        comboEntornos.Items.Remove(entorno);
+        if (comboEntornos.Items.Count > 0)
         {
-            if (entornoActivo == null)
-            {
-                MessageBox.Show("Selecciona un entorno activo.");
-                return;
-            }
-
-            var form = new FormAgregarCliente();
-            if (form.ShowDialog() == DialogResult.OK)
-            {
-                var nuevo = form.Cliente;
-                nuevo.Id = entornoActivo.Clientes.Count > 0 ? entornoActivo.Clientes[^1].Id + 1 : 1;
-                entornoActivo.Clientes.Add(nuevo);
-                ActualizarListados();
-            }
-        }
-
-        private void BtnAgregarFactura_Click(object? sender, EventArgs e)
-        {
-            if (entornoActivo == null)
-            {
-                MessageBox.Show("Selecciona un entorno activo.");
-                return;
-            }
-
-            if (listBoxClientes.SelectedItem is Cliente cliente)
-            {
-                var form = new FormAgregarFactura(cliente);
-                if (form.ShowDialog() == DialogResult.OK)
-                {
-                    var nueva = form.Factura;
-                    nueva.Id = entornoActivo.Facturas.Count > 0 ? entornoActivo.Facturas[^1].Id + 1 : 1;
-                    nueva.ClienteId = cliente.Id;
-                    entornoActivo.Facturas.Add(nueva);
-                    ActualizarListados();
-                }
-            }
-            else
-            {
-                MessageBox.Show("Selecciona un cliente para crear la factura.");
-            }
-        }
-
-        private void BtnVerFactura_Click(object? sender, EventArgs e)
-        {
-            if (entornoActivo == null)
-            {
-                MessageBox.Show("Selecciona un entorno activo.");
-                return;
-            }
-
-            if (listBoxFacturas.SelectedItem is Factura factura)
-            {
-                var cliente = entornoActivo.Clientes.Find(c => c.Id == factura.ClienteId);
-                if (cliente == null)
-                {
-                    MessageBox.Show("Cliente de la factura no encontrado.");
-                    return;
-                }
-                var form = new FormDetalleFactura(factura, cliente);
-                form.ShowDialog();
-            }
-            else
-            {
-                MessageBox.Show("Selecciona una factura para ver los detalles.");
-            }
-        }
-
-        private void BtnQuitarCliente_Click(object? sender, EventArgs e)
-        {
-            if (entornoActivo == null)
-            {
-                MessageBox.Show("Selecciona un entorno activo.");
-                return;
-            }
-
-            if (listBoxClientes.SelectedItem is Cliente cliente)
-            {
-                var facturasCliente = entornoActivo.Facturas.FindAll(f => f.ClienteId == cliente.Id);
-                if (facturasCliente.Count > 0)
-                {
-                    MessageBox.Show("No se puede eliminar el cliente porque tiene facturas asociadas.");
-                    return;
-                }
-                var confirm = MessageBox.Show($"縎eguro que desea eliminar el cliente '{cliente.Nombre}'?", "Confirmar eliminaci髇", MessageBoxButtons.YesNo, MessageBoxIcon.Warning);
-                if (confirm == DialogResult.Yes)
-                {
-                    entornoActivo.Clientes.Remove(cliente);
-                    ActualizarListados();
-                }
-            }
-            else
-            {
-                MessageBox.Show("Selecciona un cliente para quitar.");
-            }
-        }
-
-        private void BtnBorrarFactura_Click(object? sender, EventArgs e)
-        {
-            if (entornoActivo == null)
-            {
-                MessageBox.Show("Selecciona un entorno activo.");
-                return;
-            }
-
-            if (listBoxFacturas.SelectedItem is Factura factura)
-            {
-                var confirm = MessageBox.Show($"縎eguro que desea borrar la factura #{factura.Id}?", "Confirmar eliminaci髇", MessageBoxButtons.YesNo, MessageBoxIcon.Warning);
-                if (confirm == DialogResult.Yes)
-                {
-                    entornoActivo.Facturas.Remove(factura);
-                    ActualizarListados();
-                }
-            }
-            else
-            {
-                MessageBox.Show("Selecciona una factura para borrar.");
-            }
+            comboEntornos.SelectedIndex = 0;
         }
     }
+
+    private void ActualizarClientes()
+    {
+        listBoxClientes.SelectedIndexChanged -= AlSeleccionarCliente;
+        listBoxClientes.BeginUpdate();
+        try
+        {
+            listBoxClientes.Items.Clear();
+            if (EntornoActivo is { } entorno)
+            {
+                foreach (var cliente in entorno.Clientes)
+                {
+                    listBoxClientes.Items.Add(cliente);
+                }
+
+                if (listBoxClientes.Items.Count > 0)
+                {
+                    listBoxClientes.SelectedIndex = 0;
+                }
+            }
+        }
+        finally
+        {
+            listBoxClientes.EndUpdate();
+            listBoxClientes.SelectedIndexChanged += AlSeleccionarCliente;
+        }
+
+        ActualizarFacturas();
+    }
+
+    private void AlSeleccionarCliente(object? sender, EventArgs e) => ActualizarFacturas();
+
+    private void ActualizarFacturas()
+    {
+        listBoxFacturas.BeginUpdate();
+        try
+        {
+            listBoxFacturas.Items.Clear();
+            if (EntornoActivo is { } entorno)
+            {
+                var cliente = ClienteSeleccionado;
+                foreach (var factura in entorno.Facturas)
+                {
+                    if (cliente is null || factura.ClienteId == cliente.Id)
+                    {
+                        listBoxFacturas.Items.Add(factura);
+                    }
+                }
+
+                if (listBoxFacturas.Items.Count > 0)
+                {
+                    listBoxFacturas.SelectedIndex = 0;
+                }
+            }
+        }
+        finally
+        {
+            listBoxFacturas.EndUpdate();
+        }
+    }
+
+    private void AgregarCliente(object? sender, EventArgs e)
+    {
+        if (EntornoActivo is not { } entorno)
+        {
+            MessageBox.Show(this, "Selecciona un entorno activo.");
+            return;
+        }
+
+        using var formulario = new FormAgregarCliente();
+        if (formulario.ShowDialog(this) == DialogResult.OK && formulario.Cliente is { } nuevo)
+        {
+            nuevo.Id = entorno.Clientes.Count > 0 ? entorno.Clientes[^1].Id + 1 : 1;
+            entorno.Clientes.Add(nuevo);
+            ActualizarClientes();
+        }
+    }
+
+    private void QuitarCliente(object? sender, EventArgs e)
+    {
+        if (EntornoActivo is not { } entorno)
+        {
+            MessageBox.Show(this, "Selecciona un entorno activo.");
+            return;
+        }
+
+        if (ClienteSeleccionado is not { } cliente)
+        {
+            MessageBox.Show(this, "Selecciona un cliente para quitar.");
+            return;
+        }
+
+        if (entorno.Facturas.Exists(factura => factura.ClienteId == cliente.Id))
+        {
+            MessageBox.Show(this, "No se puede eliminar el cliente porque tiene facturas asociadas.");
+            return;
+        }
+
+        if (ConfirmarEliminacion($"驴Seguro que desea eliminar el cliente '{cliente.Nombre}'?"))
+        {
+            entorno.Clientes.Remove(cliente);
+            ActualizarClientes();
+        }
+    }
+
+    private void AgregarFactura(object? sender, EventArgs e)
+    {
+        if (EntornoActivo is not { } entorno)
+        {
+            MessageBox.Show(this, "Selecciona un entorno activo.");
+            return;
+        }
+
+        if (ClienteSeleccionado is not { } cliente)
+        {
+            MessageBox.Show(this, "Selecciona un cliente para crear la factura.");
+            return;
+        }
+
+        using var formulario = new FormAgregarFactura(cliente);
+        if (formulario.ShowDialog(this) == DialogResult.OK && formulario.Factura is { } nueva)
+        {
+            nueva.Id = entorno.Facturas.Count > 0 ? entorno.Facturas[^1].Id + 1 : 1;
+            entorno.Facturas.Add(nueva);
+            ActualizarFacturas();
+        }
+    }
+
+    private void VerFactura(object? sender, EventArgs e)
+    {
+        if (EntornoActivo is not { } entorno)
+        {
+            MessageBox.Show(this, "Selecciona un entorno activo.");
+            return;
+        }
+
+        if (listBoxFacturas.SelectedItem is not Factura factura)
+        {
+            MessageBox.Show(this, "Selecciona una factura para ver los detalles.");
+            return;
+        }
+
+        if (!entorno.Clientes.Exists(cliente => cliente.Id == factura.ClienteId))
+        {
+            MessageBox.Show(this, "Cliente de la factura no encontrado.");
+            return;
+        }
+
+        using var formulario = new FormDetalleFactura(factura);
+        formulario.ShowDialog(this);
+    }
+
+    private void BorrarFactura(object? sender, EventArgs e)
+    {
+        if (EntornoActivo is not { } entorno)
+        {
+            MessageBox.Show(this, "Selecciona un entorno activo.");
+            return;
+        }
+
+        if (listBoxFacturas.SelectedItem is not Factura factura)
+        {
+            MessageBox.Show(this, "Selecciona una factura para borrar.");
+            return;
+        }
+
+        if (ConfirmarEliminacion($"驴Seguro que desea borrar la factura #{factura.Id}?"))
+        {
+            entorno.Facturas.Remove(factura);
+            ActualizarFacturas();
+        }
+    }
+
+    private bool ConfirmarEliminacion(string mensaje) =>
+        MessageBox.Show(this, mensaje, "Confirmar eliminaci贸n", MessageBoxButtons.YesNo, MessageBoxIcon.Warning) ==
+        DialogResult.Yes;
 }

@@ -1,53 +1,50 @@
 using Simafich2.Models;
-using System.Windows.Forms;
 
-namespace Simafich2
+namespace Simafich2;
+
+/// <summary>Recoge los datos para dar de alta un cliente.</summary>
+public sealed class FormAgregarCliente : Form
 {
-    public class FormAgregarCliente : Form
-    {
-        public Cliente Cliente { get; private set; } = new Cliente
-        {
-            Nombre = string.Empty,
-            Telefono1 = string.Empty,
-            Direccion = string.Empty,
-            NIF = string.Empty
-        };
-        private TextBox txtNombre = new();
-        private TextBox txtTelefono = new();
-        private TextBox txtTelefono2 = new();
-        private TextBox txtEmail = new();
-        private TextBox txtDireccion = new();
-        private TextBox txtNIF = new();
-        private Button btnAceptar = new();
+    /// <summary>Obtiene el cliente creado tras confirmar el alta.</summary>
+    public Cliente? Cliente { get; private set; }
 
-        public FormAgregarCliente()
+    /// <summary>Inicializa el formulario de alta de clientes.</summary>
+    public FormAgregarCliente()
+    {
+        Text = "Agregar Cliente";
+        ClientSize = new Size(280, 400);
+        AutoScroll = true;
+
+        var nombre = AgregarCampo("Nombre", 20);
+        var telefono1 = AgregarCampo("TelÃ©fono 1", 70);
+        var telefono2 = AgregarCampo("TelÃ©fono 2", 120);
+        var email = AgregarCampo("Email", 170);
+        var direccion = AgregarCampo("DirecciÃ³n", 220, new TextBox { Multiline = true, Height = 40 });
+        var nif = AgregarCampo("N.I.F.", 290);
+
+        var aceptar = new Button { Text = "Aceptar", Top = 360, Left = 10 };
+        aceptar.Click += (_, _) =>
         {
-            Text = "Agregar Cliente";
-            Size = new System.Drawing.Size(300, 300);
-            var lblNombre = new Label { Text = "Nombre", Top = 20, Left = 10 };
-            txtNombre.Top = 40; txtNombre.Left = 10; txtNombre.Width = 250;
-            var lblTelefono1 = new Label { Text = "Teléfono 1", Top = 70, Left = 10 };
-            txtTelefono.Top = 90; txtTelefono.Left = 10; txtTelefono.Width = 250;
-            var lblTelefono2 = new Label { Text = "Teléfono 2", Top = 120, Left = 10 };
-            txtTelefono2.Top = 140; txtTelefono2.Left = 10; txtTelefono2.Width = 250;
-            var lblEmail = new Label { Text = "Email", Top = 170, Left = 10 };
-            txtEmail.Top = 190; txtEmail.Left = 10; txtEmail.Width = 250;
-            var lblDireccion = new Label { Text = "Dirección", Top = 220, Left = 10 };
-            txtDireccion.Top = 240; txtDireccion.Left = 10; txtDireccion.Width = 250; txtDireccion.Height = 40; txtDireccion.Multiline = true;
-            var lblNIF = new Label { Text = "N.I.F.", Top = 290, Left = 10 };
-            txtNIF.Top = 310; txtNIF.Left = 10; txtNIF.Width = 250;
-            btnAceptar.Text = "Aceptar"; btnAceptar.Top = 360; btnAceptar.Left = 10;
-            btnAceptar.Click += (s, e) => {
-                Cliente.Nombre = txtNombre.Text;
-                Cliente.Telefono1 = txtTelefono.Text;
-                Cliente.Telefono2 = txtTelefono2.Text;
-                Cliente.Email = txtEmail.Text;
-                Cliente.Direccion = txtDireccion.Text;
-                Cliente.NIF = txtNIF.Text;
-                DialogResult = DialogResult.OK;
-                Close();
+            Cliente = new Cliente
+            {
+                Nombre = nombre.Text,
+                Telefono1 = telefono1.Text,
+                Telefono2 = telefono2.Text,
+                Email = email.Text,
+                Direccion = direccion.Text,
+                NIF = nif.Text
             };
-            Controls.AddRange(new Control[] { lblNombre, txtNombre, lblTelefono1, txtTelefono, lblTelefono2, txtTelefono2, lblEmail, txtEmail, lblDireccion, txtDireccion, lblNIF, txtNIF, btnAceptar });
+            DialogResult = DialogResult.OK;
+        };
+        Controls.Add(aceptar);
+
+        TextBox AgregarCampo(string etiqueta, int top, TextBox? campo = null)
+        {
+            campo ??= new TextBox();
+            campo.SetBounds(10, top + 20, 250, campo.Height);
+            Controls.Add(new Label { Text = etiqueta, Top = top, Left = 10, AutoSize = true });
+            Controls.Add(campo);
+            return campo;
         }
     }
 }

@@ -1,52 +1,134 @@
-namespace Simafich2.Models
+namespace Simafich2.Models;
+
+/// <summary>Representa a un cliente de un entorno de trabajo.</summary>
+public sealed class Cliente
 {
-    public class Cliente
-    {
-        public int Id { get; set; }
-        public required string Nombre { get; set; }
-        public required string Telefono1 { get; set; }
-        public string? Telefono2 { get; set; }
-        public string? Email { get; set; }
-        public required string Direccion { get; set; }
-        public required string NIF { get; set; }
-    }
+    /// <summary>Obtiene o establece el identificador del cliente en su entorno.</summary>
+    public int Id { get; set; }
 
-    public class Factura
-    {
-        public int Id { get; set; }
-        public int ClienteId { get; set; }
-        public DateTime FechaEntrada { get; set; }
-        public DateTime FechaSalida { get; set; }
-        public required string NumeroAlbaran { get; set; }
-        public required string Nombre { get; set; }
-        public required string Direccion { get; set; }
-        public required string Telefono1 { get; set; }
-        public string? Telefono2 { get; set; }
-        public required string NIF { get; set; }
-        public string? Marca { get; set; }
-        public required string Modelo { get; set; }
-        public required string SintomasObservados { get; set; }
-        public decimal ManoObra { get; set; }
-        public decimal Material { get; set; }
-        public List<LineaFactura> Lineas { get; set; } = new();
-        public decimal Subtotal => ManoObra + Material + Lineas.Sum(l => l.Precio * l.Cantidad);
-        public decimal IVA => Subtotal * 0.21m;
-        public decimal Total => Subtotal + IVA;
-        public string? Notas { get; set; }
-    }
+    /// <summary>Obtiene el nombre del cliente.</summary>
+    public required string Nombre { get; init; }
 
-    public class LineaFactura
-    {
-        public string? Descripcion { get; set; }
-        public int Cantidad { get; set; }
-        public decimal Precio { get; set; }
-    }
+    /// <summary>Obtiene el teléfono principal del cliente.</summary>
+    public required string Telefono1 { get; init; }
 
-    public class Entorno
+    /// <summary>Obtiene el teléfono alternativo del cliente.</summary>
+    public string? Telefono2 { get; init; }
+
+    /// <summary>Obtiene el correo electrónico del cliente.</summary>
+    public string? Email { get; init; }
+
+    /// <summary>Obtiene la dirección del cliente.</summary>
+    public required string Direccion { get; init; }
+
+    /// <summary>Obtiene el identificador fiscal del cliente.</summary>
+    public required string NIF { get; init; }
+}
+
+/// <summary>Representa una factura con los datos de facturación recogidos al darla de alta.</summary>
+public sealed class Factura
+{
+    /// <summary>Indica el tipo de IVA aplicado a la base imponible.</summary>
+    public const decimal TasaIVA = 0.21m;
+
+    /// <summary>Obtiene o establece el identificador de la factura en su entorno.</summary>
+    public int Id { get; set; }
+
+    /// <summary>Obtiene el identificador del cliente asociado a la factura.</summary>
+    public int ClienteId { get; init; }
+
+    /// <summary>Obtiene la fecha de recepción del equipo.</summary>
+    public DateTime FechaEntrada { get; init; }
+
+    /// <summary>Obtiene la fecha de salida del equipo.</summary>
+    public DateTime FechaSalida { get; init; }
+
+    /// <summary>Obtiene el número del albarán asociado.</summary>
+    public required string NumeroAlbaran { get; init; }
+
+    /// <summary>Obtiene el nombre que figura en la factura.</summary>
+    public required string Nombre { get; init; }
+
+    /// <summary>Obtiene la dirección que figura en la factura.</summary>
+    public required string Direccion { get; init; }
+
+    /// <summary>Obtiene el teléfono principal que figura en la factura.</summary>
+    public required string Telefono1 { get; init; }
+
+    /// <summary>Obtiene el teléfono alternativo que figura en la factura.</summary>
+    public string? Telefono2 { get; init; }
+
+    /// <summary>Obtiene el identificador fiscal que figura en la factura.</summary>
+    public required string NIF { get; init; }
+
+    /// <summary>Obtiene la marca del equipo.</summary>
+    public string? Marca { get; init; }
+
+    /// <summary>Obtiene el modelo del equipo.</summary>
+    public required string Modelo { get; init; }
+
+    /// <summary>Obtiene los síntomas observados en el equipo.</summary>
+    public required string SintomasObservados { get; init; }
+
+    /// <summary>Obtiene el importe de la mano de obra.</summary>
+    public decimal ManoObra { get; init; }
+
+    /// <summary>Obtiene el importe de material independiente de las líneas.</summary>
+    public decimal Material { get; init; }
+
+    /// <summary>Obtiene las líneas con sus cantidades y precios unitarios.</summary>
+    public IReadOnlyList<LineaFactura> Lineas { get; init; } = [];
+
+    /// <summary>Obtiene la base imponible antes de aplicar el IVA.</summary>
+    public decimal Subtotal => ManoObra + Material + Lineas.Sum(static linea => linea.Importe);
+
+    /// <summary>Obtiene el importe del IVA.</summary>
+    public decimal IVA => Subtotal * TasaIVA;
+
+    /// <summary>Obtiene el importe total de la factura con IVA.</summary>
+    public decimal Total => CalcularImportes().Total;
+
+    /// <summary>Obtiene las notas de la factura.</summary>
+    public string? Notas { get; init; }
+
+    /// <summary>Calcula la base imponible, el IVA y el total en una sola pasada por las líneas.</summary>
+    /// <returns>Los tres importes decimales antes de aplicar el formato de presentación.</returns>
+    public (decimal Subtotal, decimal IVA, decimal Total) CalcularImportes()
     {
-        public int Id { get; set; }
-        public required string Nombre { get; set; }
-        public List<Cliente> Clientes { get; set; } = new();
-        public List<Factura> Facturas { get; set; } = new();
+        var subtotal = Subtotal;
+        var iva = subtotal * TasaIVA;
+        return (subtotal, iva, subtotal + iva);
     }
+}
+
+/// <summary>Representa un concepto facturado con una cantidad y un precio unitario.</summary>
+public sealed record LineaFactura
+{
+    /// <summary>Obtiene la descripción del concepto.</summary>
+    public string? Descripcion { get; init; }
+
+    /// <summary>Obtiene el número de unidades facturadas.</summary>
+    public int Cantidad { get; init; }
+
+    /// <summary>Obtiene el precio de cada unidad.</summary>
+    public decimal Precio { get; init; }
+
+    /// <summary>Obtiene el importe de todas las unidades antes de aplicar el IVA.</summary>
+    public decimal Importe => Precio * Cantidad;
+}
+
+/// <summary>Agrupa los clientes y las facturas de un entorno de trabajo.</summary>
+public sealed class Entorno
+{
+    /// <summary>Obtiene el identificador del entorno.</summary>
+    public int Id { get; init; }
+
+    /// <summary>Obtiene o establece el nombre del entorno.</summary>
+    public required string Nombre { get; set; }
+
+    /// <summary>Obtiene la colección de clientes del entorno.</summary>
+    public List<Cliente> Clientes { get; } = [];
+
+    /// <summary>Obtiene la colección de facturas del entorno.</summary>
+    public List<Factura> Facturas { get; } = [];
 }

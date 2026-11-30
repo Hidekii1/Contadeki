@@ -1,182 +1,128 @@
 using Simafich2.Models;
-using System.Collections.Generic;
-using System.Windows.Forms;
 
-namespace Simafich2
+namespace Simafich2;
+
+/// <summary>Recoge los datos y los conceptos de una factura para un cliente.</summary>
+public sealed class FormAgregarFactura : Form
 {
-    public class FormAgregarFactura : Form
+    private readonly int _clienteId;
+    private readonly DateTimePicker _entrada = new();
+    private readonly DateTimePicker _salida = new();
+    private readonly TextBox _albaran = new();
+    private readonly TextBox _nombre = new();
+    private readonly TextBox _direccion = new() { Multiline = true, Height = 40 };
+    private readonly TextBox _telefono1 = new();
+    private readonly TextBox _telefono2 = new();
+    private readonly TextBox _nif = new();
+    private readonly TextBox _marca = new();
+    private readonly TextBox _modelo = new();
+    private readonly TextBox _sintomas = new() { Multiline = true, Height = 40 };
+    private readonly NumericUpDown _manoObra = new() { DecimalPlaces = 2, Maximum = 10000 };
+    private readonly NumericUpDown _material = new() { DecimalPlaces = 2, Maximum = 10000 };
+    private readonly TextBox _notas = new() { Multiline = true, Height = 60 };
+    private readonly TextBox _descripcion = new() { AccessibleName = "Descripci√≥n de la l√≠nea" };
+    private readonly NumericUpDown _cantidad = new() { Minimum = 1, Maximum = 1000, AccessibleName = "Cantidad" };
+    private readonly NumericUpDown _precio = new() { DecimalPlaces = 2, Maximum = 10000, AccessibleName = "Precio unitario" };
+    private readonly ListBox _listadoLineas = new() { FormattingEnabled = true };
+
+    /// <summary>Obtiene la factura creada tras confirmar el alta.</summary>
+    public Factura? Factura { get; private set; }
+
+    /// <summary>Inicializa el formulario con los datos del cliente seleccionado.</summary>
+    /// <param name="cliente">El cliente al que se asociar√° la factura.</param>
+    public FormAgregarFactura(Cliente cliente)
     {
-        public Factura Factura { get; private set; }
-        private readonly List<LineaFactura> _lineas = new();
-        private readonly Cliente _cliente;
+        _clienteId = cliente.Id;
+        Text = $"Nueva Factura para {cliente.Nombre}";
+        ClientSize = new Size(580, 680);
+        AutoScroll = true;
 
-        // Campos principales
-        private DateTimePicker dtpEntrada = new();
-        private DateTimePicker dtpSalida = new();
-        private TextBox txtAlbaran = new();
-        private TextBox txtNombre = new();
-        private TextBox txtDireccion = new();
-        private TextBox txtTelefono1 = new();
-        private TextBox txtTelefono2 = new();
-        private TextBox txtNIF = new();
-        private TextBox txtMarca = new();
-        private TextBox txtModelo = new();
-        private TextBox txtSintomas = new();
-        private NumericUpDown numManoObra = new();
-        private NumericUpDown numMaterial = new();
-        private TextBox txtNotas = new();
+        AgregarCampo("Fecha entrada", _entrada, 10, 20, 150);
+        AgregarCampo("Fecha salida", _salida, 200, 20, 150);
+        AgregarCampo("N¬∫ Albar√°n", _albaran, 10, 70, 150);
+        AgregarCampo("Nombre", _nombre, 200, 70, 150);
+        AgregarCampo("Direcci√≥n", _direccion, 10, 120, 340);
+        AgregarCampo("Tel√©fono 1", _telefono1, 10, 190, 150);
+        AgregarCampo("Tel√©fono 2", _telefono2, 200, 190, 150);
+        AgregarCampo("N.I.F.", _nif, 10, 240, 150);
+        AgregarCampo("Marca", _marca, 200, 240, 150);
+        AgregarCampo("Modelo", _modelo, 400, 240, 150);
+        AgregarCampo("S√≠ntomas observados", _sintomas, 10, 290, 540);
+        AgregarCampo("Mano de obra (‚Ç¨)", _manoObra, 10, 360, 100);
+        AgregarCampo("Material (‚Ç¨)", _material, 200, 360, 100);
 
-        // Campos para lÌneas
-        private TextBox txtDescripcion = new();
-        private NumericUpDown numCantidad = new();
-        private NumericUpDown numPrecio = new();
-        private Button btnAgregarLinea = new();
-        private ListBox listBoxLineas = new();
-        private Button btnAceptar = new();
+        AgregarCampo("L√≠neas de factura", _descripcion, 10, 410, 250);
+        _cantidad.SetBounds(270, 430, 60, _cantidad.Height);
+        _precio.SetBounds(340, 430, 80, _precio.Height);
+        var agregarLinea = new Button { Text = "Agregar l√≠nea", AutoSize = true, Top = 430, Left = 430 };
+        agregarLinea.Click += AgregarLinea;
+        _listadoLineas.SetBounds(10, 460, 540, 80);
+        _listadoLineas.Format += FormatearLinea;
+        Controls.AddRange([_cantidad, _precio, agregarLinea, _listadoLineas]);
 
-        public FormAgregarFactura(Cliente cliente)
+        AgregarCampo("Notas", _notas, 10, 550, 540);
+        var aceptar = new Button { Text = "Aceptar", Top = 640, Left = 10 };
+        aceptar.Click += ConfirmarFactura;
+        Controls.Add(aceptar);
+
+        _nombre.Text = cliente.Nombre;
+        _direccion.Text = cliente.Direccion;
+        _telefono1.Text = cliente.Telefono1;
+        _telefono2.Text = cliente.Telefono2;
+        _nif.Text = cliente.NIF;
+    }
+
+    private void AgregarCampo(string etiqueta, Control campo, int left, int top, int ancho)
+    {
+        campo.SetBounds(left, top + 20, ancho, campo.Height);
+        Controls.Add(new Label { Text = etiqueta, Top = top, Left = left, AutoSize = true });
+        Controls.Add(campo);
+    }
+
+    private static void FormatearLinea(object? sender, ListControlConvertEventArgs e)
+    {
+        if (e.ListItem is LineaFactura linea)
         {
-            _cliente = cliente;
-            // Se crea una factura inicial v·lida.
-            Factura = new Factura
-            {
-                NumeroAlbaran = "",
-                Nombre = _cliente.Nombre,
-                Direccion = _cliente.Direccion,
-                Telefono1 = _cliente.Telefono1,
-                NIF = _cliente.NIF,
-                Modelo = "",
-                SintomasObservados = ""
-            };
-
-            Text = $"Nueva Factura para {_cliente.Nombre}";
-            Size = new System.Drawing.Size(600, 700);
-
-            // Controles
-            int top = 20;
-            Controls.Add(new Label { Text = "Fecha entrada", Top = top, Left = 10 });
-            dtpEntrada.Top = top + 20; dtpEntrada.Left = 10; dtpEntrada.Width = 150;
-            Controls.Add(dtpEntrada);
-            Controls.Add(new Label { Text = "Fecha salida", Top = top, Left = 200 });
-            dtpSalida.Top = top + 20; dtpSalida.Left = 200; dtpSalida.Width = 150;
-            Controls.Add(dtpSalida);
-            top += 50;
-            Controls.Add(new Label { Text = "N∫ Albar·n", Top = top, Left = 10 });
-            txtAlbaran.Top = top + 20; txtAlbaran.Left = 10; txtAlbaran.Width = 150;
-            Controls.Add(txtAlbaran);
-            Controls.Add(new Label { Text = "Nombre", Top = top, Left = 200 });
-            txtNombre.Top = top + 20; txtNombre.Left = 200; txtNombre.Width = 150;
-            Controls.Add(txtNombre);
-            top += 50;
-            Controls.Add(new Label { Text = "DirecciÛn", Top = top, Left = 10 });
-            txtDireccion.Top = top + 20; txtDireccion.Left = 10; txtDireccion.Width = 340; txtDireccion.Height = 40; txtDireccion.Multiline = true;
-            Controls.Add(txtDireccion);
-            top += 70;
-            Controls.Add(new Label { Text = "TelÈfono 1", Top = top, Left = 10 });
-            txtTelefono1.Top = top + 20; txtTelefono1.Left = 10; txtTelefono1.Width = 150;
-            Controls.Add(txtTelefono1);
-            Controls.Add(new Label { Text = "TelÈfono 2", Top = top, Left = 200 });
-            txtTelefono2.Top = top + 20; txtTelefono2.Left = 200; txtTelefono2.Width = 150;
-            Controls.Add(txtTelefono2);
-            top += 50;
-            Controls.Add(new Label { Text = "N.I.F.", Top = top, Left = 10 });
-            txtNIF.Top = top + 20; txtNIF.Left = 10; txtNIF.Width = 150;
-            Controls.Add(txtNIF);
-            Controls.Add(new Label { Text = "Marca", Top = top, Left = 200 });
-            txtMarca.Top = top + 20; txtMarca.Left = 200; txtMarca.Width = 150;
-            Controls.Add(txtMarca);
-            Controls.Add(new Label { Text = "Modelo", Top = top, Left = 400 });
-            txtModelo.Top = top + 20; txtModelo.Left = 400; txtModelo.Width = 150;
-            Controls.Add(txtModelo);
-            top += 50;
-            Controls.Add(new Label { Text = "SÌntomas observados", Top = top, Left = 10 });
-            txtSintomas.Top = top + 20; txtSintomas.Left = 10; txtSintomas.Width = 540; txtSintomas.Height = 40; txtSintomas.Multiline = true;
-            Controls.Add(txtSintomas);
-            top += 70;
-            Controls.Add(new Label { Text = "Mano de obra (Ä)", Top = top, Left = 10 });
-            numManoObra.Top = top + 20; numManoObra.Left = 10; numManoObra.Width = 100; numManoObra.DecimalPlaces = 2; numManoObra.Maximum = 10000;
-            Controls.Add(numManoObra);
-            Controls.Add(new Label { Text = "Material (Ä)", Top = top, Left = 200 });
-            numMaterial.Top = top + 20; numMaterial.Left = 200; numMaterial.Width = 100; numMaterial.DecimalPlaces = 2; numMaterial.Maximum = 10000;
-            Controls.Add(numMaterial);
-            top += 50;
-            Controls.Add(new Label { Text = "LÌneas de factura", Top = top, Left = 10 });
-            top += 20;
-            txtDescripcion.Top = top; txtDescripcion.Left = 10; txtDescripcion.Width = 250;
-            Controls.Add(txtDescripcion);
-            numCantidad.Top = top; numCantidad.Left = 270; numCantidad.Width = 60; numCantidad.Minimum = 1; numCantidad.Maximum = 1000;
-            Controls.Add(numCantidad);
-            numPrecio.Top = top; numPrecio.Left = 340; numPrecio.Width = 80; numPrecio.DecimalPlaces = 2; numPrecio.Minimum = 0; numPrecio.Maximum = 10000;
-            Controls.Add(numPrecio);
-            btnAgregarLinea.Text = "Agregar lÌnea"; btnAgregarLinea.Top = top; btnAgregarLinea.Left = 430;
-            Controls.Add(btnAgregarLinea);
-            top += 30;
-            listBoxLineas.Top = top; listBoxLineas.Left = 10; listBoxLineas.Width = 540; listBoxLineas.Height = 80;
-            Controls.Add(listBoxLineas);
-            top += 90;
-            Controls.Add(new Label { Text = "Notas", Top = top, Left = 10 });
-            txtNotas.Top = top + 20; txtNotas.Left = 10; txtNotas.Width = 540; txtNotas.Height = 60; txtNotas.Multiline = true;
-            Controls.Add(txtNotas);
-            top += 90;
-            btnAceptar.Text = "Aceptar"; btnAceptar.Top = top; btnAceptar.Left = 10;
-            Controls.Add(btnAceptar);
-
-            // Cargar datos del cliente
-            txtNombre.Text = _cliente.Nombre;
-            txtDireccion.Text = _cliente.Direccion;
-            txtTelefono1.Text = _cliente.Telefono1;
-            txtTelefono2.Text = _cliente.Telefono2;
-            txtNIF.Text = _cliente.NIF;
-
-            // Eventos
-            btnAgregarLinea.Click += BtnAgregarLinea_Click;
-            btnAceptar.Click += BtnAceptar_Click;
+            e.Value = $"{linea.Descripcion} | {linea.Cantidad} √ó {linea.Precio:C} = {linea.Importe:C}";
         }
+    }
 
-        private void BtnAgregarLinea_Click(object? sender, System.EventArgs e)
+    private void AgregarLinea(object? sender, EventArgs e)
+    {
+        var linea = new LineaFactura
         {
-            var linea = new LineaFactura
-            {
-                Descripcion = txtDescripcion.Text,
-                Cantidad = (int)numCantidad.Value,
-                Precio = numPrecio.Value
-            };
-            _lineas.Add(linea);
-            ActualizarLineas();
-            // Limpiar campos
-            txtDescripcion.Text = "";
-            numCantidad.Value = 1;
-            numPrecio.Value = 0;
-        }
+            Descripcion = _descripcion.Text,
+            Cantidad = (int)_cantidad.Value,
+            Precio = _precio.Value
+        };
+        _listadoLineas.Items.Add(linea);
 
-        private void BtnAceptar_Click(object? sender, System.EventArgs e)
+        _descripcion.Clear();
+        _cantidad.Value = 1;
+        _precio.Value = 0;
+    }
+
+    private void ConfirmarFactura(object? sender, EventArgs e)
+    {
+        Factura = new Factura
         {
-            // Actualizar el objeto Factura con los datos del formulario
-            Factura.FechaEntrada = dtpEntrada.Value;
-            Factura.FechaSalida = dtpSalida.Value;
-            Factura.NumeroAlbaran = txtAlbaran.Text;
-            Factura.Nombre = txtNombre.Text;
-            Factura.Direccion = txtDireccion.Text;
-            Factura.Telefono1 = txtTelefono1.Text;
-            Factura.Telefono2 = txtTelefono2.Text;
-            Factura.NIF = txtNIF.Text;
-            Factura.Marca = txtMarca.Text;
-            Factura.Modelo = txtModelo.Text;
-            Factura.SintomasObservados = txtSintomas.Text;
-            Factura.ManoObra = numManoObra.Value;
-            Factura.Material = numMaterial.Value;
-            Factura.Lineas = new List<LineaFactura>(_lineas);
-            Factura.Notas = txtNotas.Text;
-
-            DialogResult = DialogResult.OK;
-            Close();
-        }
-
-        private void ActualizarLineas()
-        {
-            listBoxLineas.DataSource = null;
-            listBoxLineas.DataSource = _lineas;
-            listBoxLineas.DisplayMember = "Display"; // Usar una propiedad para mostrar
-        }
+            ClienteId = _clienteId,
+            FechaEntrada = _entrada.Value,
+            FechaSalida = _salida.Value,
+            NumeroAlbaran = _albaran.Text,
+            Nombre = _nombre.Text,
+            Direccion = _direccion.Text,
+            Telefono1 = _telefono1.Text,
+            Telefono2 = _telefono2.Text,
+            NIF = _nif.Text,
+            Marca = _marca.Text,
+            Modelo = _modelo.Text,
+            SintomasObservados = _sintomas.Text,
+            ManoObra = _manoObra.Value,
+            Material = _material.Value,
+            Lineas = [.. _listadoLineas.Items.Cast<LineaFactura>()],
+            Notas = _notas.Text
+        };
+        DialogResult = DialogResult.OK;
     }
 }
