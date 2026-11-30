@@ -2,7 +2,7 @@
 bin/
 obj/
 artifacts/
-packages/
+/lib/
 _ReSharper.*
 *.user
 *.suo
