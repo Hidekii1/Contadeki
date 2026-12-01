@@ -1,6 +1,6 @@
 # Simafich2.0
 
-Simafich2.0 es un programa de facturación para el servicio técnico Telimagen, especializado en la reparación de televisores, audio, hi-fi, ordenadores y otros dispositivos electrónicos.
+Simafich2.0 es una aplicación de facturación para talleres y profesionales de servicios técnicos de cualquier especialidad. Permite gestionar clientes, registrar los trabajos realizados y emitir facturas desde Windows.
 
 ## Estructura del proyecto
 
