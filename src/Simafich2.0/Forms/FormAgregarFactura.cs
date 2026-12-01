@@ -17,13 +17,14 @@ public sealed class FormAgregarFactura : Form
     private readonly TextBox _marca = new();
     private readonly TextBox _modelo = new();
     private readonly TextBox _sintomas = new() { Multiline = true, Height = 40 };
-    private readonly NumericUpDown _manoObra = new() { DecimalPlaces = 2, Maximum = 10000 };
-    private readonly NumericUpDown _material = new() { DecimalPlaces = 2, Maximum = 10000 };
+    private readonly NumericUpDown _manoObra = new() { DecimalPlaces = 2, Maximum = 10000, AccessibleName = "Mano de obra" };
+    private readonly NumericUpDown _material = new() { DecimalPlaces = 2, Maximum = 10000, AccessibleName = "Material" };
     private readonly TextBox _notas = new() { Multiline = true, Height = 60 };
     private readonly TextBox _descripcion = new() { AccessibleName = "Descripción de la línea" };
     private readonly NumericUpDown _cantidad = new() { Minimum = 1, Maximum = 1000, AccessibleName = "Cantidad" };
     private readonly NumericUpDown _precio = new() { DecimalPlaces = 2, Maximum = 10000, AccessibleName = "Precio unitario" };
     private readonly ListBox _listadoLineas = new() { FormattingEnabled = true };
+    private readonly Label _total = new() { AutoSize = true, Left = 110, Top = 644 };
 
     /// <summary>Obtiene la factura creada tras confirmar el alta.</summary>
     public Factura? Factura { get; private set; }
@@ -63,13 +64,16 @@ public sealed class FormAgregarFactura : Form
         AgregarCampo("Notas", _notas, 10, 550, 540);
         var aceptar = new Button { Text = "Aceptar", Top = 640, Left = 10 };
         aceptar.Click += ConfirmarFactura;
-        Controls.Add(aceptar);
+        Controls.AddRange([aceptar, _total]);
+        _manoObra.ValueChanged += (_, _) => ActualizarTotal();
+        _material.ValueChanged += (_, _) => ActualizarTotal();
 
         _nombre.Text = cliente.Nombre;
         _direccion.Text = cliente.Direccion;
         _telefono1.Text = cliente.Telefono1;
         _telefono2.Text = cliente.Telefono2;
         _nif.Text = cliente.NIF;
+        ActualizarTotal();
     }
 
     private void AgregarCampo(string etiqueta, Control campo, int left, int top, int ancho)
@@ -96,15 +100,18 @@ public sealed class FormAgregarFactura : Form
             Precio = _precio.Value
         };
         _listadoLineas.Items.Add(linea);
+        ActualizarTotal();
 
         _descripcion.Clear();
         _cantidad.Value = 1;
         _precio.Value = 0;
     }
 
-    private void ConfirmarFactura(object? sender, EventArgs e)
-    {
-        Factura = new Factura
+    private void ActualizarTotal() =>
+        _total.Text = $"Total con IVA: {CrearFactura().Total:C}";
+
+    private Factura CrearFactura() =>
+        new()
         {
             ClienteId = _clienteId,
             FechaEntrada = _entrada.Value,
@@ -123,6 +130,10 @@ public sealed class FormAgregarFactura : Form
             Lineas = [.. _listadoLineas.Items.Cast<LineaFactura>()],
             Notas = _notas.Text
         };
+
+    private void ConfirmarFactura(object? sender, EventArgs e)
+    {
+        Factura = CrearFactura();
         DialogResult = DialogResult.OK;
     }
 }
