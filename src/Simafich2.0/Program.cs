@@ -11,7 +11,17 @@ namespace Simafich2
             // To customize application configuration such as set high DPI settings or default font,
             // see https://aka.ms/applicationconfiguration.
             ApplicationConfiguration.Initialize();
-            Application.Run(new Form1());
+            try
+            {
+                using var formulario = new Form1();
+                Application.Run(formulario);
+            }
+            catch (Exception error) when (error is Microsoft.Data.Sqlite.SqliteException or IOException
+                or InvalidDataException or UnauthorizedAccessException)
+            {
+                MessageBox.Show($"No se pudo abrir la base de datos.\n{error.Message}", "Simafich",
+                    MessageBoxButtons.OK, MessageBoxIcon.Error);
+            }
         }
     }
 }

@@ -1,15 +1,20 @@
 using Simafich2;
+using Simafich2.Data;
 using Simafich2.Models;
 
 namespace Simafich.Tests;
 
-public sealed class FormulariosTests
+[Collection("Windows Forms")]
+public sealed class FormulariosTests : IDisposable
 {
+    private readonly string _ruta = Path.Combine(Path.GetTempPath(), $"simafich-{Guid.NewGuid():N}.db");
+    public void Dispose() => File.Delete(_ruta);
+
     [Fact]
     public Task FormularioPrincipal_FiltraFacturasYLimpiaListadosAlCambiarDeEntornoAsync() =>
         EjecutarEnStaAsync(() =>
         {
-            using var formulario = new Form1 { Opacity = 0, ShowInTaskbar = false };
+            using var formulario = new Form1(new BaseDatos(_ruta)) { Opacity = 0, ShowInTaskbar = false };
             formulario.Show();
             var entornos = Assert.Single(formulario.Controls.OfType<ComboBox>());
             var clientes = formulario.Controls.OfType<ListBox>().First();

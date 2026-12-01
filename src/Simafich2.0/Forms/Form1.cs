@@ -1,4 +1,6 @@
 using Microsoft.VisualBasic;
+using Microsoft.Data.Sqlite;
+using Simafich2.Data;
 using Simafich2.Models;
 
 namespace Simafich2;
@@ -6,12 +8,16 @@ namespace Simafich2;
 /// <summary>Gestiona los entornos, los clientes y las facturas de la aplicación.</summary>
 public partial class Form1 : Form
 {
+    private readonly BaseDatos _datos;
     private Entorno? EntornoActivo => comboEntornos.SelectedItem as Entorno;
     private Cliente? ClienteSeleccionado => listBoxClientes.SelectedItem as Cliente;
 
-    /// <summary>Inicializa el formulario principal con los datos de demostración.</summary>
-    public Form1()
+    /// <summary>Abre el formulario con los datos guardados para el usuario de Windows.</summary>
+    public Form1() : this(new BaseDatos(BaseDatos.RutaPredeterminada)) { }
+
+    internal Form1(BaseDatos datos)
     {
+        _datos = datos;
         InitializeComponent();
 
         ListControl[] listados = [comboEntornos, listBoxClientes, listBoxFacturas];
@@ -32,8 +38,12 @@ public partial class Form1 : Form
         btnVerFactura.Click += VerFactura;
         btnBorrarFactura.Click += BorrarFactura;
 
-        comboEntornos.Items.AddRange(CrearEntornosDemo());
-        comboEntornos.SelectedIndex = 0;
+        if (System.ComponentModel.LicenseManager.UsageMode != System.ComponentModel.LicenseUsageMode.Designtime)
+        {
+            _datos.Inicializar(CrearEntornosDemo);
+            comboEntornos.Items.AddRange(_datos.Cargar());
+            if (comboEntornos.Items.Count > 0) comboEntornos.SelectedIndex = 0;
+        }
     }
 
     private static Entorno[] CrearEntornosDemo()
@@ -108,9 +118,11 @@ public partial class Form1 : Form
             return;
         }
 
-        var items = comboEntornos.Items;
-        var id = items.Count > 0 && items[^1] is Entorno ultimo ? ultimo.Id + 1 : 1;
-        comboEntornos.SelectedIndex = items.Add(new Entorno { Id = id, Nombre = nombre });
+        int id = 0;
+        if (Guardar(() => id = _datos.CrearEntorno(nombre)))
+        {
+            comboEntornos.SelectedIndex = comboEntornos.Items.Add(new Entorno { Id = id, Nombre = nombre });
+        }
     }
 
     private void ModificarEntorno(object? sender, EventArgs e)
@@ -126,6 +138,7 @@ public partial class Form1 : Form
             return;
         }
 
+        if (!Guardar(() => _datos.RenombrarEntorno(entorno.Id, nombre))) return;
         entorno.Nombre = nombre;
         var indice = comboEntornos.SelectedIndex;
         // Volver a insertar el elemento actualiza el texto incluso si solo cambian las mayúsculas.
@@ -137,11 +150,12 @@ public partial class Form1 : Form
     private void EliminarEntorno(object? sender, EventArgs e)
     {
         if (EntornoActivo is not { } entorno ||
-            !ConfirmarEliminacion($"¿Seguro que desea eliminar el entorno '{entorno.Nombre}'?"))
+            !ConfirmarEliminacion($"¿Eliminar el entorno '{entorno.Nombre}' con todos sus clientes y facturas?"))
         {
             return;
         }
 
+        if (!Guardar(() => _datos.EliminarEntorno(entorno.Id))) return;
         comboEntornos.SelectedIndex = -1;
         comboEntornos.Items.Remove(entorno);
         if (comboEntornos.Items.Count > 0)
@@ -219,9 +233,13 @@ public partial class Form1 : Form
         }
 
         using var formulario = new FormAgregarCliente();
+        formulario.FormClosing += (_, cierre) =>
+        {
+            if (formulario.DialogResult == DialogResult.OK && formulario.Cliente is { } cliente)
+                cierre.Cancel = !Guardar(() => cliente.Id = _datos.CrearCliente(entorno.Id, cliente));
+        };
         if (formulario.ShowDialog(this) == DialogResult.OK && formulario.Cliente is { } nuevo)
         {
-            nuevo.Id = entorno.Clientes.Count > 0 ? entorno.Clientes[^1].Id + 1 : 1;
             entorno.Clientes.Add(nuevo);
             ActualizarClientes();
         }
@@ -249,6 +267,7 @@ public partial class Form1 : Form
 
         if (ConfirmarEliminacion($"¿Seguro que desea eliminar el cliente '{cliente.Nombre}'?"))
         {
+            if (!Guardar(() => _datos.EliminarCliente(entorno.Id, cliente.Id))) return;
             entorno.Clientes.Remove(cliente);
             ActualizarClientes();
         }
@@ -269,9 +288,13 @@ public partial class Form1 : Form
         }
 
         using var formulario = new FormAgregarFactura(cliente);
+        formulario.FormClosing += (_, cierre) =>
+        {
+            if (formulario.DialogResult == DialogResult.OK && formulario.Factura is { } factura)
+                cierre.Cancel = !Guardar(() => factura.Id = _datos.CrearFactura(entorno.Id, factura));
+        };
         if (formulario.ShowDialog(this) == DialogResult.OK && formulario.Factura is { } nueva)
         {
-            nueva.Id = entorno.Facturas.Count > 0 ? entorno.Facturas[^1].Id + 1 : 1;
             entorno.Facturas.Add(nueva);
             ActualizarFacturas();
         }
@@ -317,8 +340,24 @@ public partial class Form1 : Form
 
         if (ConfirmarEliminacion($"¿Seguro que desea borrar la factura #{factura.Id}?"))
         {
+            if (!Guardar(() => _datos.EliminarFactura(entorno.Id, factura.Id))) return;
             entorno.Facturas.Remove(factura);
             ActualizarFacturas();
+        }
+    }
+
+    private bool Guardar(Action cambio)
+    {
+        try
+        {
+            cambio();
+            return true;
+        }
+        catch (Exception error) when (error is SqliteException or IOException or UnauthorizedAccessException or InvalidOperationException)
+        {
+            MessageBox.Show(this, $"No se pudo guardar el cambio.\n{error.Message}", "Base de datos",
+                MessageBoxButtons.OK, MessageBoxIcon.Error);
+            return false;
         }
     }
 
