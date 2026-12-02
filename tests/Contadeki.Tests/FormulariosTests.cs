@@ -1,13 +1,13 @@
-using Simafich2;
-using Simafich2.Data;
-using Simafich2.Models;
+using Contadeki;
+using Contadeki.Data;
+using Contadeki.Models;
 
-namespace Simafich.Tests;
+namespace Contadeki.Tests;
 
 [Collection("Windows Forms")]
 public sealed class FormulariosTests : IDisposable
 {
-    private readonly string _ruta = Path.Combine(Path.GetTempPath(), $"simafich-{Guid.NewGuid():N}.db");
+    private readonly string _ruta = Path.Combine(Path.GetTempPath(), $"contadeki-{Guid.NewGuid():N}.db");
     public void Dispose() => File.Delete(_ruta);
 
     [Fact]
@@ -16,19 +16,46 @@ public sealed class FormulariosTests : IDisposable
         {
             using var formulario = new Form1(new BaseDatos(_ruta)) { Opacity = 0, ShowInTaskbar = false };
             formulario.Show();
-            var entornos = Assert.Single(formulario.Controls.OfType<ComboBox>());
-            var clientes = formulario.Controls.OfType<ListBox>().First();
-            var facturas = formulario.Controls.OfType<ListBox>().Last();
+            var controles = formulario.Descendientes();
+            var entornos = Assert.Single(controles.OfType<ComboBox>());
+            var clientes = Assert.Single(controles.OfType<ListBox>(), lista => lista.AccessibleName == "Clientes");
+            var facturas = Assert.Single(controles.OfType<ListBox>(), lista => lista.AccessibleName == "Facturas");
+            var detalle = Assert.Single(controles.OfType<Button>(), boton => boton.Text == "Ver detalle");
 
             Assert.Equal("Trabajo 1", entornos.Text);
             Assert.Equal("Juan Pérez", clientes.GetItemText(clientes.SelectedItem));
-            Assert.Equal("1", facturas.GetItemText(facturas.SelectedItem));
+            var factura = Assert.IsType<Factura>(facturas.SelectedItem);
+            var resumen = facturas.GetItemText(factura);
+            Assert.StartsWith("#1 ", resumen);
+            Assert.Contains(factura.Total.ToString("C"), resumen);
+            Assert.True(detalle.Enabled);
+            var buscar = Assert.Single(controles.OfType<TextBox>(), t => t.AccessibleName == "Buscar cliente o NIF");
+            buscar.Text = factura.NIF;
+            Assert.Single(clientes.Items.Cast<object>());
+            buscar.Text = "sin coincidencias";
+            Assert.Empty(clientes.Items);
+            Assert.Empty(facturas.Items);
+            Assert.False(detalle.Enabled);
+            buscar.Clear();
+            var botonesFiltro = controles.OfType<RadioButton>().ToList();
+            botonesFiltro.Single(b => b.Text == "Pendientes").Checked = true;
+            Assert.Empty(facturas.Items);
+            botonesFiltro.Single(b => b.Text == "Pagadas").Checked = true;
+            Assert.Same(factura, facturas.SelectedItem);
+            botonesFiltro.Single(b => b.Text == "Todas").Checked = true;
+            var anchoInicial = facturas.Width;
+            formulario.Size = formulario.MinimumSize;
+            Assert.InRange(facturas.Width, 1, anchoInicial - 1);
+            var ventana = formulario.RectangleToScreen(formulario.ClientRectangle);
+            Assert.All(controles.OfType<Button>(), boton =>
+                Assert.True(ventana.Contains(boton.RectangleToScreen(boton.ClientRectangle)), boton.Text));
 
             clientes.SelectedIndex = 1;
             Assert.Empty(facturas.Items);
+            Assert.False(detalle.Enabled);
 
             clientes.ClearSelected();
-            Assert.Equal("1", facturas.GetItemText(Assert.Single(facturas.Items.Cast<object>())));
+            Assert.Equal(resumen, facturas.GetItemText(Assert.Single(facturas.Items.Cast<object>())));
 
             entornos.SelectedIndex = 1;
             Assert.Empty(clientes.Items);
@@ -54,10 +81,12 @@ public sealed class FormulariosTests : IDisposable
             };
             using var formulario = new FormAgregarFactura(cliente) { Opacity = 0, ShowInTaskbar = false };
             formulario.Show();
-            var controles = formulario.Controls.Cast<Control>();
+            var controles = formulario.Descendientes();
+            var pestanas = Assert.Single(controles.OfType<TabControl>());
+            pestanas.SelectedTab = pestanas.TabPages.Cast<TabPage>().Single(pagina => pagina.Text == "Líneas e importes");
             var listado = Assert.Single(controles.OfType<ListBox>());
             var agregar = Assert.Single(controles.OfType<Button>(), boton => boton.Text == "Agregar línea");
-            var aceptar = Assert.Single(controles.OfType<Button>(), boton => boton.Text == "Aceptar");
+            var aceptar = Assert.IsType<Button>(formulario.AcceptButton);
             Assert.Null(formulario.Factura);
 
             Assert.Single(controles.OfType<TextBox>(), control => control.AccessibleName == "Descripción de la línea").Text = "Cable HDMI";
@@ -67,6 +96,13 @@ public sealed class FormulariosTests : IDisposable
 
             var elemento = Assert.Single(listado.Items.Cast<object>());
             Assert.Equal($"Cable HDMI | 2 × {10.50m:C} = {21m:C}", listado.GetItemText(elemento));
+            var total = Assert.Single(controles.OfType<Label>(), etiqueta => etiqueta.Text == $"Total con IVA: {25.41m:C}");
+            foreach (TabPage pagina in pestanas.TabPages)
+            {
+                pestanas.SelectedTab = pagina;
+                Assert.True(total.Visible && aceptar.Visible);
+                Assert.True(formulario.RectangleToScreen(formulario.ClientRectangle).Contains(total.RectangleToScreen(total.ClientRectangle)));
+            }
             aceptar.PerformClick();
 
             var factura = Assert.IsType<Factura>(formulario.Factura);
@@ -93,11 +129,11 @@ public sealed class FormulariosTests : IDisposable
         {
             using var formulario = new FormAgregarCliente { Opacity = 0, ShowInTaskbar = false };
             formulario.Show();
-            var aceptar = Assert.Single(formulario.Controls.OfType<Button>());
-            Assert.True(formulario.ClientRectangle.Contains(aceptar.Bounds));
+            var aceptar = Assert.IsType<Button>(formulario.AcceptButton);
+            Assert.True(formulario.RectangleToScreen(formulario.ClientRectangle).Contains(aceptar.RectangleToScreen(aceptar.ClientRectangle)));
             Assert.Null(formulario.Cliente);
 
-            var nombre = formulario.Controls.OfType<TextBox>().First();
+            var nombre = Assert.Single(formulario.Descendientes().OfType<TextBox>(), campo => campo.AccessibleName == "Nombre");
             nombre.Text = "Cliente de prueba";
             aceptar.PerformClick();
 

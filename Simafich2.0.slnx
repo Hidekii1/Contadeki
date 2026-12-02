@@ -1,4 +1,0 @@
-<Solution>
-  <Project Path="src/Simafich2.0/Simafich2.0.csproj" />
-  <Project Path="tests/Simafich.Tests/Simafich.Tests.csproj" />
-</Solution>

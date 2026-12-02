@@ -1,9 +1,9 @@
 using Microsoft.VisualBasic;
 using Microsoft.Data.Sqlite;
-using Simafich2.Data;
-using Simafich2.Models;
+using Contadeki.Data;
+using Contadeki.Models;
 
-namespace Simafich2;
+namespace Contadeki;
 
 /// <summary>Gestiona los entornos, los clientes y las facturas de la aplicación.</summary>
 public partial class Form1 : Form
@@ -27,8 +27,17 @@ public partial class Form1 : Form
             listado.Format += FormatearElemento;
         }
 
-        comboEntornos.SelectedIndexChanged += (_, _) => ActualizarClientes();
+        comboEntornos.SelectedIndexChanged += (_, _) =>
+        {
+            if (buscar.TextLength > 0) buscar.Clear();
+            else ActualizarClientes();
+        };
+        buscar.TextChanged += (_, _) => ActualizarClientes();
         listBoxClientes.SelectedIndexChanged += AlSeleccionarCliente;
+        listBoxFacturas.SelectedIndexChanged += (_, _) => ActualizarVista();
+        imprimir.Click += (_, _) => Exportar(false);
+        pdf.Click += (_, _) => Exportar(true);
+        cobro.Click += (_, _) => EditarCobro();
         btnCrearEntorno.Click += CrearEntorno;
         btnModificarEntorno.Click += ModificarEntorno;
         btnEliminarEntorno.Click += EliminarEntorno;
@@ -43,6 +52,7 @@ public partial class Form1 : Form
             _datos.Inicializar(CrearEntornosDemo);
             comboEntornos.Items.AddRange(_datos.Cargar());
             if (comboEntornos.Items.Count > 0) comboEntornos.SelectedIndex = 0;
+            if (comboEntornos.Items.Count == 0) ActualizarClientes();
         }
     }
 
@@ -75,6 +85,10 @@ public partial class Form1 : Form
             Id = 1,
             ClienteId = juan.Id,
             FechaEntrada = hoy,
+            Pagada = true,
+            Emisor = "Estudio Norte S.L.",
+            FormaPago = "Transferencia bancaria",
+            Vencimiento = hoy.AddDays(30),
             FechaSalida = hoy.AddDays(2),
             NumeroAlbaran = "A001",
             Nombre = juan.Nombre,
@@ -82,17 +96,16 @@ public partial class Form1 : Form
             Telefono1 = juan.Telefono1,
             Telefono2 = juan.Telefono2,
             NIF = juan.NIF,
-            Marca = "Samsung",
-            Modelo = "QLED 55",
-            SintomasObservados = "No enciende",
+            Modelo = "",
+            SintomasObservados = "",
             ManoObra = 50,
             Material = 30,
             Lineas =
             [
-                new() { Descripcion = "Reparación TV Samsung", Cantidad = 1, Precio = 80 },
-                new() { Descripcion = "Cable HDMI", Cantidad = 2, Precio = 10 }
+                new() { Descripcion = "Servicio de asesoramiento", Cantidad = 1, Precio = 80 },
+                new() { Descripcion = "Carpeta de documentación", Cantidad = 2, Precio = 10 }
             ],
-            Notas = "Cliente solicita revisión urgente."
+            Notas = "Entrega acordada con el cliente."
         };
 
         var entorno = new Entorno { Id = 1, Nombre = "Trabajo 1" };
@@ -106,7 +119,7 @@ public partial class Form1 : Form
         {
             Entorno entorno => entorno.Nombre,
             Cliente cliente => cliente.Nombre,
-            Factura factura => factura.Id.ToString(),
+            Factura factura => $"#{factura.Id}    ·    {factura.FechaEntrada:dd/MM/yyyy}    ·    {factura.EstadoCobro}    ·    {factura.Total:C}",
             _ => e.Value
         };
 
@@ -175,7 +188,10 @@ public partial class Form1 : Form
             {
                 foreach (var cliente in entorno.Clientes)
                 {
-                    listBoxClientes.Items.Add(cliente);
+                    var texto = buscar.Text.Trim();
+                    if (cliente.Nombre.Contains(texto, StringComparison.CurrentCultureIgnoreCase) ||
+                        cliente.NIF.Contains(texto, StringComparison.OrdinalIgnoreCase))
+                        listBoxClientes.Items.Add(cliente);
                 }
 
                 if (listBoxClientes.Items.Count > 0)
@@ -206,7 +222,14 @@ public partial class Form1 : Form
                 var cliente = ClienteSeleccionado;
                 foreach (var factura in entorno.Facturas)
                 {
-                    if (cliente is null || factura.ClienteId == cliente.Id)
+                    bool coincide = filtro switch
+                    {
+                        "Pagadas" => factura.Pagada == true,
+                        "Pendientes" => factura.Pagada == false,
+                        "Vencidas" => factura.EstadoCobro == "Vencida",
+                        _ => true
+                    };
+                    if (coincide && (cliente is null ? string.IsNullOrWhiteSpace(buscar.Text) : factura.ClienteId == cliente.Id))
                     {
                         listBoxFacturas.Items.Add(factura);
                     }
@@ -222,6 +245,29 @@ public partial class Form1 : Form
         {
             listBoxFacturas.EndUpdate();
         }
+        tituloClientes.Text = $"Clientes ({listBoxClientes.Items.Count})";
+        tituloFacturas.Text = $"Facturas ({listBoxFacturas.Items.Count})";
+        var facturas = EntornoActivo?.Facturas ?? [];
+        var porCobrar = facturas.Where(f => f.Pagada == false).ToList();
+        facturado.Text = $"{facturas.Sum(f => f.Total):C}";
+        pendiente.Text = $"{porCobrar.Sum(f => f.Total):C}";
+        activos.Text = $"{EntornoActivo?.Clientes.Count ?? 0}";
+        notaFacturado.Text = facturas.Count == 1 ? "1 factura en total" : $"{facturas.Count} facturas en total";
+        notaPendiente.Text = $"{porCobrar.Count} por cobrar";
+        notaActivos.Text = $"{porCobrar.Count(f => f.EstadoCobro == "Vencida")} facturas vencidas";
+        seleccionado.Text = ClienteSeleccionado?.Nombre ?? "";
+        listBoxClientes.Invalidate();
+        ActualizarVista();
+    }
+
+    private void ActualizarVista()
+    {
+        btnAgregarCliente.Enabled = btnModificarEntorno.Enabled = btnEliminarEntorno.Enabled = EntornoActivo is not null;
+        btnQuitarCliente.Enabled = btnAgregarFactura.Enabled = ClienteSeleccionado is not null;
+        var factura = listBoxFacturas.SelectedItem as Factura;
+        btnVerFactura.Enabled = btnBorrarFactura.Enabled = imprimir.Enabled = pdf.Enabled = cobro.Enabled = factura is not null;
+        tituloVista.Text = factura is null ? "Vista previa" : $"Vista previa · Factura #{factura.Id}";
+        MostrarHoja(factura);
     }
 
     private void AgregarCliente(object? sender, EventArgs e)
@@ -320,7 +366,7 @@ public partial class Form1 : Form
             return;
         }
 
-        using var formulario = new FormDetalleFactura(factura);
+        using var formulario = new FormDetalleFactura(factura, entorno.Nombre);
         formulario.ShowDialog(this);
     }
 

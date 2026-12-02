@@ -1,4 +1,4 @@
-namespace Simafich2
+namespace Contadeki
 {
     internal static class Program
     {
@@ -19,7 +19,7 @@ namespace Simafich2
             catch (Exception error) when (error is Microsoft.Data.Sqlite.SqliteException or IOException
                 or InvalidDataException or UnauthorizedAccessException)
             {
-                MessageBox.Show($"No se pudo abrir la base de datos.\n{error.Message}", "Simafich",
+                MessageBox.Show($"No se pudo abrir la base de datos.\n{error.Message}", "Contadeki",
                     MessageBoxButtons.OK, MessageBoxIcon.Error);
             }
         }

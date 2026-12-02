@@ -1,6 +1,6 @@
-using Simafich2.Models;
+using Contadeki.Models;
 
-namespace Simafich2;
+namespace Contadeki;
 
 /// <summary>Recoge los datos y los conceptos de una factura para un cliente.</summary>
 public sealed class FormAgregarFactura : Form
@@ -9,6 +9,7 @@ public sealed class FormAgregarFactura : Form
     private readonly DateTimePicker _entrada = new();
     private readonly DateTimePicker _salida = new();
     private readonly TextBox _albaran = new();
+    private readonly TextBox _emisor = new(), _nifEmisor = new(), _direccionEmisor = new(), _formaPago = new(), _iban = new();
     private readonly TextBox _nombre = new();
     private readonly TextBox _direccion = new() { Multiline = true, Height = 40 };
     private readonly TextBox _telefono1 = new();
@@ -24,7 +25,7 @@ public sealed class FormAgregarFactura : Form
     private readonly NumericUpDown _cantidad = new() { Minimum = 1, Maximum = 1000, AccessibleName = "Cantidad" };
     private readonly NumericUpDown _precio = new() { DecimalPlaces = 2, Maximum = 10000, AccessibleName = "Precio unitario" };
     private readonly ListBox _listadoLineas = new() { FormattingEnabled = true };
-    private readonly Label _total = new() { AutoSize = true, Left = 110, Top = 644 };
+    private readonly Label _total = new() { AutoSize = true, Anchor = AnchorStyles.Left, ForeColor = Interfaz.Tinta };
 
     /// <summary>Obtiene la factura creada tras confirmar el alta.</summary>
     public Factura? Factura { get; private set; }
@@ -34,37 +35,52 @@ public sealed class FormAgregarFactura : Form
     public FormAgregarFactura(Cliente cliente)
     {
         _clienteId = cliente.Id;
-        Text = $"Nueva Factura para {cliente.Nombre}";
-        ClientSize = new Size(580, 680);
-        AutoScroll = true;
+        Text = $"Nueva factura · {cliente.Nombre}";
+        ClientSize = new Size(600, 450);
+        MinimumSize = new Size(420, 320);
+        var pestanas = new TabControl { Dock = DockStyle.Fill };
+        Controls.Add(pestanas);
 
-        AgregarCampo("Fecha entrada", _entrada, 10, 20, 150);
-        AgregarCampo("Fecha salida", _salida, 200, 20, 150);
-        AgregarCampo("Nº Albarán", _albaran, 10, 70, 150);
-        AgregarCampo("Nombre", _nombre, 200, 70, 150);
-        AgregarCampo("Dirección", _direccion, 10, 120, 340);
-        AgregarCampo("Teléfono 1", _telefono1, 10, 190, 150);
-        AgregarCampo("Teléfono 2", _telefono2, 200, 190, 150);
-        AgregarCampo("N.I.F.", _nif, 10, 240, 150);
-        AgregarCampo("Marca", _marca, 200, 240, 150);
-        AgregarCampo("Modelo", _modelo, 400, 240, 150);
-        AgregarCampo("Síntomas observados", _sintomas, 10, 290, 540);
-        AgregarCampo("Mano de obra (€)", _manoObra, 10, 360, 100);
-        AgregarCampo("Material (€)", _material, 200, 360, 100);
+        var datos = CrearPagina(pestanas, "Cliente y fechas");
+        _entrada.Format = _salida.Format = DateTimePickerFormat.Short;
+        Interfaz.Campo(datos, "Fecha de entrada", _entrada);
+        Interfaz.Campo(datos, "Fecha de salida", _salida);
+        Interfaz.Campo(datos, "Nº de albarán", _albaran);
+        Interfaz.Campo(datos, "Nombre", _nombre);
+        Interfaz.Campo(datos, "Dirección", _direccion);
+        Interfaz.Campo(datos, "Teléfono 1", _telefono1);
+        Interfaz.Campo(datos, "Teléfono 2", _telefono2);
+        Interfaz.Campo(datos, "NIF", _nif);
 
-        AgregarCampo("Líneas de factura", _descripcion, 10, 410, 250);
-        _cantidad.SetBounds(270, 430, 60, _cantidad.Height);
-        _precio.SetBounds(340, 430, 80, _precio.Height);
-        var agregarLinea = new Button { Text = "Agregar línea", AutoSize = true, Top = 430, Left = 430 };
+        var conceptos = CrearPagina(pestanas, "Líneas e importes");
+        Interfaz.Campo(conceptos, "Descripción", _descripcion);
+        Interfaz.Campo(conceptos, "Cantidad", _cantidad);
+        Interfaz.Campo(conceptos, "Precio unitario (€)", _precio);
+        var agregarLinea = Interfaz.Boton("Agregar línea");
         agregarLinea.Click += AgregarLinea;
-        _listadoLineas.SetBounds(10, 460, 540, 80);
+        conceptos.Controls.Add(agregarLinea, 1, conceptos.RowCount++);
+        _listadoLineas.Height = 80;
+        _listadoLineas.HorizontalScrollbar = true;
         _listadoLineas.Format += FormatearLinea;
-        Controls.AddRange([_cantidad, _precio, agregarLinea, _listadoLineas]);
+        Interfaz.Campo(conceptos, "Líneas de factura", _listadoLineas);
+        Interfaz.Campo(conceptos, "Mano de obra (€)", _manoObra);
+        Interfaz.Campo(conceptos, "Material (€)", _material);
 
-        AgregarCampo("Notas", _notas, 10, 550, 540);
-        var aceptar = new Button { Text = "Aceptar", Top = 640, Left = 10 };
+        var detalles = CrearPagina(pestanas, "Detalles opcionales");
+        Interfaz.Campo(detalles, "Notas", _notas);
+        Interfaz.Campo(detalles, "Observaciones", _sintomas);
+        Interfaz.Campo(detalles, "Marca", _marca);
+        Interfaz.Campo(detalles, "Modelo", _modelo);
+        var pago = CrearPagina(pestanas, "Emisor y pago");
+        Interfaz.Campo(pago, "Nombre del emisor", _emisor);
+        Interfaz.Campo(pago, "NIF del emisor", _nifEmisor);
+        Interfaz.Campo(pago, "Dirección del emisor", _direccionEmisor);
+        Interfaz.Campo(pago, "Forma de pago", _formaPago);
+        Interfaz.Campo(pago, "IBAN", _iban);
+
+        var aceptar = Interfaz.Boton("Guardar factura", true);
         aceptar.Click += ConfirmarFactura;
-        Controls.AddRange([aceptar, _total]);
+        Interfaz.PieDialogo(this, aceptar, _total);
         _manoObra.ValueChanged += (_, _) => ActualizarTotal();
         _material.ValueChanged += (_, _) => ActualizarTotal();
 
@@ -76,11 +92,13 @@ public sealed class FormAgregarFactura : Form
         ActualizarTotal();
     }
 
-    private void AgregarCampo(string etiqueta, Control campo, int left, int top, int ancho)
+    private static TableLayoutPanel CrearPagina(TabControl pestanas, string titulo)
     {
-        campo.SetBounds(left, top + 20, ancho, campo.Height);
-        Controls.Add(new Label { Text = etiqueta, Top = top, Left = left, AutoSize = true });
-        Controls.Add(campo);
+        var pagina = new TabPage(titulo) { AutoScroll = true, BackColor = Color.White };
+        var tabla = Interfaz.Campos();
+        pagina.Controls.Add(tabla);
+        pestanas.TabPages.Add(pagina);
+        return tabla;
     }
 
     private static void FormatearLinea(object? sender, ListControlConvertEventArgs e)
@@ -113,6 +131,9 @@ public sealed class FormAgregarFactura : Form
     private Factura CrearFactura() =>
         new()
         {
+            Pagada = false,
+            Emisor = _emisor.Text, NifEmisor = _nifEmisor.Text, DireccionEmisor = _direccionEmisor.Text,
+            FormaPago = _formaPago.Text, Iban = _iban.Text,
             ClienteId = _clienteId,
             FechaEntrada = _entrada.Value,
             FechaSalida = _salida.Value,

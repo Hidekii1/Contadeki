@@ -1,15 +1,39 @@
 using Microsoft.Data.Sqlite;
-using Simafich2;
-using Simafich2.Data;
-using Simafich2.Models;
+using Contadeki;
+using Contadeki.Data;
+using Contadeki.Models;
 
-namespace Simafich.Tests;
+namespace Contadeki.Tests;
 
 [Collection("Windows Forms")]
 public sealed class BaseDatosTests : IDisposable
 {
-    private readonly string _ruta = Path.Combine(Path.GetTempPath(), $"simafich-{Guid.NewGuid():N}.db");
+    private readonly string _ruta = Path.Combine(Path.GetTempPath(), $"contadeki-{Guid.NewGuid():N}.db");
     public void Dispose() => File.Delete(_ruta);
+
+    [Fact]
+    public void UsaLaBaseAnteriorSiTodaviaNoExisteLaDeContadeki()
+    {
+        var carpeta = Directory.CreateTempSubdirectory("contadeki-");
+        try
+        {
+            var actual = Path.Combine(carpeta.FullName, "Contadeki", "contadeki.db");
+            var anterior = Path.Combine(carpeta.FullName, "Simafich", "simafich.db");
+            Assert.Equal(actual, BaseDatos.ResolverRuta(carpeta.FullName));
+            var datos = new BaseDatos(anterior);
+            datos.Inicializar(() => []);
+            datos.CrearEntorno("Mi negocio");
+            var reabierta = new BaseDatos(BaseDatos.ResolverRuta(carpeta.FullName));
+            Assert.Equal("Mi negocio", Assert.Single(reabierta.Cargar()).Nombre);
+
+            new BaseDatos(actual).Inicializar(() => []);
+            Assert.Equal(actual, BaseDatos.ResolverRuta(carpeta.FullName));
+        }
+        finally
+        {
+            carpeta.Delete(recursive: true);
+        }
+    }
 
     [Fact]
     public async Task ReabreElClienteYLaFacturaCreadosDesdeElFormulario()
@@ -26,22 +50,22 @@ public sealed class BaseDatosTests : IDisposable
                     principal.BeginInvoke(() =>
                     {
                         var alta = Application.OpenForms.OfType<FormAgregarCliente>().Single();
-                        alta.Controls.OfType<TextBox>().First().Text = "Cliente SQLite";
-                        alta.Controls.OfType<Button>().Single(b => b.Text == "Aceptar").PerformClick();
+                        alta.Descendientes().OfType<TextBox>().Single(campo => campo.AccessibleName == "Nombre").Text = "Cliente SQLite";
+                        Assert.IsType<Button>(alta.AcceptButton).PerformClick();
                     });
-                    principal.Controls.OfType<Button>().Single(b => b.Text == "Agregar Cliente").PerformClick();
-                    var clientes = principal.Controls.OfType<ListBox>().Single(lista => lista.SelectedItem is Cliente);
+                    principal.Descendientes().OfType<Button>().Single(b => b.Text == "Nuevo cliente").PerformClick();
+                    var clientes = principal.Descendientes().OfType<ListBox>().Single(lista => lista.SelectedItem is Cliente);
                     clientes.SelectedItem = clientes.Items.Cast<Cliente>().Single(c => c.Nombre == "Cliente SQLite");
                     principal.BeginInvoke(() =>
                     {
                         var alta = Application.OpenForms.OfType<FormAgregarFactura>().Single();
-                        alta.Controls.OfType<NumericUpDown>().Single(n => n.AccessibleName == "Mano de obra").Value = 10m;
-                        alta.Controls.OfType<Button>().Single(b => b.Text == "Aceptar").PerformClick();
+                        alta.Descendientes().OfType<NumericUpDown>().Single(n => n.AccessibleName == "Mano de obra").Value = 10m;
+                        Assert.IsType<Button>(alta.AcceptButton).PerformClick();
                     });
-                    principal.Controls.OfType<Button>().Single(b => b.Text == "Agregar Factura").PerformClick();
+                    principal.Descendientes().OfType<Button>().Single(b => b.Text == "Nueva factura").PerformClick();
                 }
                 using var reabierto = new Form1(new BaseDatos(_ruta));
-                var entorno = Assert.IsType<Entorno>(reabierto.Controls.OfType<ComboBox>().Single().SelectedItem);
+                var entorno = Assert.IsType<Entorno>(reabierto.Descendientes().OfType<ComboBox>().Single().SelectedItem);
                 var cliente = Assert.Single(entorno.Clientes, c => c.Nombre == "Cliente SQLite");
                 Assert.Equal(12.10m, Assert.Single(entorno.Facturas, f => f.ClienteId == cliente.Id).Total);
                 resultado.SetResult();
@@ -71,7 +95,8 @@ public sealed class BaseDatosTests : IDisposable
             Telefono1 = "0001", Telefono2 = "0002", NIF = "123B", NumeroAlbaran = "A-001",
             FechaEntrada = new DateTime(2026, 12, 1, 10, 15, 27), FechaSalida = new DateTime(2026, 12, 3),
             Marca = "Marca", Modelo = "TV", SintomasObservados = "Sin imagen", Notas = "Revisado\nOK",
-            ManoObra = 13.15m, Material = 4.77m,
+            ManoObra = 13.15m, Material = 4.77m, Emisor = "Emisor", NifEmisor = "Identificador",
+            DireccionEmisor = "Calle 2", FormaPago = "Transferencia", Iban = "Cuenta de prueba",
             Lineas = [new() { Descripcion = "Cable", Cantidad = 2, Precio = 1.37m },
                       new() { Descripcion = null, Cantidad = 1, Precio = 0.05m }]
         };
@@ -92,7 +117,44 @@ public sealed class BaseDatosTests : IDisposable
                       factura.SintomasObservados, factura.Notas),
                      (f.FechaEntrada, f.FechaSalida, f.NumeroAlbaran, f.Marca, f.Modelo, f.SintomasObservados, f.Notas));
         Assert.Equal(factura.Lineas.ToArray(), f.Lineas.ToArray());
+        Assert.Equal((factura.Emisor, factura.NifEmisor, factura.DireccionEmisor, factura.FormaPago, factura.Iban),
+            (f.Emisor, f.NifEmisor, f.DireccionEmisor, f.FormaPago, f.Iban));
         Assert.Equal((13.15m, 4.77m, 25.0591m), (f.ManoObra, f.Material, f.Total));
+    }
+
+    [Fact]
+    public void ActualizaUnaBaseAnteriorYConservaElCobroAlReabrir()
+    {
+        var db = new BaseDatos(_ruta);
+        using (var formulario = new Form1(db)) { }
+        var original = Assert.Single(db.Cargar()[0].Facturas);
+        using (var conexion = new SqliteConnection($"Data Source={_ruta};Pooling=False"))
+        {
+            conexion.Open();
+            using var cmd = conexion.CreateCommand();
+            cmd.CommandText = """
+                DROP TABLE Cobros;
+                ALTER TABLE Facturas DROP COLUMN Emisor;
+                ALTER TABLE Facturas DROP COLUMN NifEmisor;
+                ALTER TABLE Facturas DROP COLUMN DireccionEmisor;
+                ALTER TABLE Facturas DROP COLUMN FormaPago;
+                ALTER TABLE Facturas DROP COLUMN Iban;
+                PRAGMA user_version=1;
+                """;
+            cmd.ExecuteNonQuery();
+        }
+        db.Inicializar(() => throw new InvalidOperationException());
+        var entorno = db.Cargar()[0];
+        var recuperada = Assert.Single(entorno.Facturas);
+        Assert.Equal(original.Total, recuperada.Total);
+        Assert.Equal("Sin registrar", recuperada.EstadoCobro);
+        var ayer = DateTime.Today.AddDays(-1);
+        db.GuardarCobro(entorno.Id, recuperada.Id, false, ayer);
+        var vencida = Assert.Single(db.Cargar()[0].Facturas);
+        Assert.Equal(ayer, vencida.Vencimiento);
+        Assert.Equal("Vencida", vencida.EstadoCobro);
+        db.GuardarCobro(entorno.Id, recuperada.Id, true, ayer);
+        Assert.Equal("Pagada", Assert.Single(db.Cargar()[0].Facturas).EstadoCobro);
     }
 
     [Fact]
@@ -122,7 +184,7 @@ public sealed class BaseDatosTests : IDisposable
         db.EliminarCliente(segundo.Id, cliente.Id);
         db.EliminarEntorno(segundo.Id);
         using var reabierto = new Form1(new BaseDatos(_ruta));
-        Assert.Empty(Assert.Single(reabierto.Controls.OfType<ComboBox>()).Items);
+        Assert.Empty(Assert.Single(reabierto.Descendientes().OfType<ComboBox>()).Items);
     }
 
     [Fact]

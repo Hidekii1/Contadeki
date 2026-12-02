@@ -1,4 +1,4 @@
-namespace Simafich2.Models;
+namespace Contadeki.Models;
 
 /// <summary>Representa a un cliente de un entorno de trabajo.</summary>
 public sealed class Cliente
@@ -28,6 +28,21 @@ public sealed class Cliente
 /// <summary>Representa una factura con los datos de facturación recogidos al darla de alta.</summary>
 public sealed class Factura
 {
+    public bool? Pagada { get; set; }
+    public DateTime? Vencimiento { get; set; }
+    public string? Emisor { get; init; }
+    public string? NifEmisor { get; init; }
+    public string? DireccionEmisor { get; init; }
+    public string? FormaPago { get; init; }
+    public string? Iban { get; init; }
+    public string EstadoCobro => Pagada switch
+    {
+        true => "Pagada",
+        false when Vencimiento?.Date < DateTime.Today => "Vencida",
+        false => "Pendiente",
+        null => "Sin registrar"
+    };
+
     /// <summary>Indica el tipo de IVA aplicado a la base imponible.</summary>
     public const decimal TasaIVA = 0.21m;
 
