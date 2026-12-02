@@ -12,27 +12,10 @@ public sealed class BaseDatosTests : IDisposable
     public void Dispose() => File.Delete(_ruta);
 
     [Fact]
-    public void UsaLaBaseAnteriorSiTodaviaNoExisteLaDeContadeki()
+    public void UsaLaCarpetaLocalDeContadeki()
     {
-        var carpeta = Directory.CreateTempSubdirectory("contadeki-");
-        try
-        {
-            var actual = Path.Combine(carpeta.FullName, "Contadeki", "contadeki.db");
-            var anterior = Path.Combine(carpeta.FullName, "Simafich", "simafich.db");
-            Assert.Equal(actual, BaseDatos.ResolverRuta(carpeta.FullName));
-            var datos = new BaseDatos(anterior);
-            datos.Inicializar();
-            datos.CrearEntorno("Mi negocio");
-            var reabierta = new BaseDatos(BaseDatos.ResolverRuta(carpeta.FullName));
-            Assert.Equal("Mi negocio", Assert.Single(reabierta.Cargar()).Nombre);
-
-            new BaseDatos(actual).Inicializar();
-            Assert.Equal(actual, BaseDatos.ResolverRuta(carpeta.FullName));
-        }
-        finally
-        {
-            carpeta.Delete(recursive: true);
-        }
+        var local = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+        Assert.Equal(Path.Combine(local, "Contadeki", "contadeki.db"), BaseDatos.RutaPredeterminada);
     }
 
     [Fact]

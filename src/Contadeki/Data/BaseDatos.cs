@@ -6,14 +6,7 @@ namespace Contadeki.Data;
 internal sealed class BaseDatos(string ruta)
 {
     internal static string RutaPredeterminada =>
-        ResolverRuta(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData));
-
-    internal static string ResolverRuta(string carpetaLocal)
-    {
-        var actual = Path.Combine(carpetaLocal, "Contadeki", "contadeki.db");
-        var anterior = Path.Combine(carpetaLocal, "Simafich", "simafich.db");
-        return !File.Exists(actual) && File.Exists(anterior) ? anterior : actual;
-    }
+        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Contadeki", "contadeki.db");
 
     private readonly string _conexion = new SqliteConnectionStringBuilder
     {

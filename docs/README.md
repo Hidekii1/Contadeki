@@ -30,7 +30,7 @@ Las notas de cada versión, incluidas las betas, se guardan en `docs/releases/<e
 
 Cada usuario de Windows tiene su propia base en `%LOCALAPPDATA%\Contadeki\contadeki.db`. La primera vez se crea una base vacía. Pulsa **Crear entorno** para abrir tu primer espacio de trabajo y empezar a añadir clientes y facturas. Las facturas conservan los datos de facturación y sus líneas en el orden original. Eliminar un entorno elimina también sus clientes y facturas.
 
-Si ya usabas Simafich y todavía no existe la base de Contadeki, la aplicación abre la base existente en `%LOCALAPPDATA%\Simafich\simafich.db`. Para hacer una copia de seguridad, cierra la aplicación y copia el archivo de la ruta que estés usando.
+Para hacer una copia de seguridad, cierra Contadeki y copia `%LOCALAPPDATA%\Contadeki\contadeki.db`.
 
 Al abrir una base anterior, Contadeki actualiza su esquema. Conserva una copia si necesitas volver a la versión anterior. Las facturas existentes figuran con el cobro «Sin registrar» y solo se incluyen en el importe pendiente después de registrar su estado.
 
