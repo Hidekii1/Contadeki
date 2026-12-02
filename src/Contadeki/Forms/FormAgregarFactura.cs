@@ -9,7 +9,6 @@ public sealed class FormAgregarFactura : Form
     private readonly DateTimePicker _entrada = new();
     private readonly DateTimePicker _salida = new();
     private readonly TextBox _albaran = new();
-    private readonly TextBox _emisor = new(), _nifEmisor = new(), _direccionEmisor = new(), _formaPago = new(), _iban = new();
     private readonly TextBox _nombre = new();
     private readonly TextBox _direccion = new() { Multiline = true, Height = 40 };
     private readonly TextBox _telefono1 = new();
@@ -71,13 +70,6 @@ public sealed class FormAgregarFactura : Form
         Interfaz.Campo(detalles, "Observaciones", _sintomas);
         Interfaz.Campo(detalles, "Marca", _marca);
         Interfaz.Campo(detalles, "Modelo", _modelo);
-        var pago = CrearPagina(pestanas, "Emisor y pago");
-        Interfaz.Campo(pago, "Nombre del emisor", _emisor);
-        Interfaz.Campo(pago, "NIF del emisor", _nifEmisor);
-        Interfaz.Campo(pago, "Dirección del emisor", _direccionEmisor);
-        Interfaz.Campo(pago, "Forma de pago", _formaPago);
-        Interfaz.Campo(pago, "IBAN", _iban);
-
         var aceptar = Interfaz.Boton("Guardar factura", true);
         aceptar.Click += ConfirmarFactura;
         Interfaz.PieDialogo(this, aceptar, _total);
@@ -94,7 +86,7 @@ public sealed class FormAgregarFactura : Form
 
     private static TableLayoutPanel CrearPagina(TabControl pestanas, string titulo)
     {
-        var pagina = new TabPage(titulo) { AutoScroll = true, BackColor = Color.White };
+        var pagina = new TabPage(titulo) { AutoScroll = true, BackColor = Interfaz.Papel };
         var tabla = Interfaz.Campos();
         pagina.Controls.Add(tabla);
         pestanas.TabPages.Add(pagina);
@@ -132,8 +124,6 @@ public sealed class FormAgregarFactura : Form
         new()
         {
             Pagada = false,
-            Emisor = _emisor.Text, NifEmisor = _nifEmisor.Text, DireccionEmisor = _direccionEmisor.Text,
-            FormaPago = _formaPago.Text, Iban = _iban.Text,
             ClienteId = _clienteId,
             FechaEntrada = _entrada.Value,
             FechaSalida = _salida.Value,

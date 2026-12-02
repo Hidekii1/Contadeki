@@ -44,6 +44,42 @@ public sealed class FacturaTests
         Assert.True(paginas > 2);
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void LogoEmpresa_ImportaPngYJpegSinDependerDelArchivo(bool png)
+    {
+        var ruta = Path.GetTempFileName();
+        byte[] datos;
+        try
+        {
+            using var original = new Bitmap(1200, 400);
+            original.Save(ruta, png ? System.Drawing.Imaging.ImageFormat.Png : System.Drawing.Imaging.ImageFormat.Jpeg);
+            datos = LogoEmpresa.Importar(ruta);
+        }
+        finally { File.Delete(ruta); }
+        using var logo = LogoEmpresa.Abrir(datos);
+        Assert.Equal(new Size(900, 300), logo!.Size);
+    }
+
+    [Theory]
+    [InlineData(827, 1169)]
+    [InlineData(1100, 850)]
+    public void Impresion_AprovechaLaHojaYConservaLaProporcionDelLogo(int ancho, int alto)
+    {
+        using var logo = new Bitmap(100, 50);
+        using (var pincel = Graphics.FromImage(logo)) pincel.Clear(Color.Magenta);
+        using var hoja = new Bitmap(ancho, alto);
+        using var g = Graphics.FromImage(hoja);
+        g.Clear(Color.White);
+        var impresion = new ImpresionFactura(CrearFactura(), "Empresa", logo);
+        Assert.False(impresion.DibujarPagina(g, hoja.Size));
+        Assert.Equal(Color.Magenta.ToArgb(), hoja.GetPixel(125, 90).ToArgb());
+        Assert.Equal(Color.White.ToArgb(), hoja.GetPixel(140, 90).ToArgb());
+        Assert.Contains(Enumerable.Range(alto - 65, 60), y =>
+            Enumerable.Range(4, ancho / 2).Any(x => hoja.GetPixel(x, y).ToArgb() != Color.White.ToArgb()));
+    }
+
     private static Factura CrearFactura(params LineaFactura[] lineas) =>
         new()
         {

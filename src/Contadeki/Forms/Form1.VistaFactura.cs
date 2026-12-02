@@ -26,6 +26,8 @@ partial class Form1
                 cuerpo.Controls.Add(control, 0, cuerpo.RowCount++);
             }
 
+            if (EntornoActivo?.Logo is { } logo) Fila(LogoEmpresa.Vista(logo));
+
             var lineas = new TableLayoutPanel { ColumnCount = 4, AutoSize = true, Dock = DockStyle.Top, CellBorderStyle = TableLayoutPanelCellBorderStyle.Single };
             lineas.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
             for (int i = 1; i < 4; i++) lineas.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
@@ -51,6 +53,7 @@ partial class Form1
                     case TipoFila.Titulo:
                         var estado = Texto(c[1], true);
                         estado.BackColor = PlantillaFactura.FondoEstado(factura);
+                        estado.ForeColor = Color.FromArgb(25, 50, 67);
                         estado.Padding = new Padding(6, 3, 6, 3);
                         Fila(Barra(Interfaz.Titulo(c[0]), estado));
                         break;
@@ -91,7 +94,7 @@ partial class Form1
 
     private void Exportar(bool aPdf)
     {
-        if (listBoxFacturas.SelectedItem is Factura f) FormDetalleFactura.ImprimirFactura(this, f, aPdf, EntornoActivo?.Nombre ?? "");
+        if (listBoxFacturas.SelectedItem is Factura f) FormDetalleFactura.ImprimirFactura(this, f, aPdf, EntornoActivo?.Nombre ?? "", EntornoActivo?.Logo);
     }
 
     private void EditarCobro()

@@ -15,7 +15,7 @@ public partial class Form1 : Form
     /// <summary>Abre el formulario con los datos guardados para el usuario de Windows.</summary>
     public Form1() : this(new BaseDatos(BaseDatos.RutaPredeterminada)) { }
 
-    internal Form1(BaseDatos datos)
+    internal Form1(BaseDatos datos, bool inicializada = false)
     {
         _datos = datos;
         InitializeComponent();
@@ -49,69 +49,11 @@ public partial class Form1 : Form
 
         if (System.ComponentModel.LicenseManager.UsageMode != System.ComponentModel.LicenseUsageMode.Designtime)
         {
-            _datos.Inicializar(CrearEntornosDemo);
+            if (!inicializada) _datos.Inicializar();
             comboEntornos.Items.AddRange(_datos.Cargar());
             if (comboEntornos.Items.Count > 0) comboEntornos.SelectedIndex = 0;
             if (comboEntornos.Items.Count == 0) ActualizarClientes();
         }
-    }
-
-    private static Entorno[] CrearEntornosDemo()
-    {
-        var juan = new Cliente
-        {
-            Id = 1,
-            Nombre = "Juan Pérez",
-            Telefono1 = "600123456",
-            Telefono2 = "600000000",
-            Email = "juan@correo.com",
-            Direccion = "Calle Falsa 123",
-            NIF = "12345678A"
-        };
-        var ana = new Cliente
-        {
-            Id = 2,
-            Nombre = "Ana López",
-            Telefono1 = "600654321",
-            Telefono2 = "600111111",
-            Email = "ana@correo.com",
-            Direccion = "Avenida Real 456",
-            NIF = "87654321B"
-        };
-
-        var hoy = DateTime.Today;
-        var factura = new Factura
-        {
-            Id = 1,
-            ClienteId = juan.Id,
-            FechaEntrada = hoy,
-            Pagada = true,
-            Emisor = "Estudio Norte S.L.",
-            FormaPago = "Transferencia bancaria",
-            Vencimiento = hoy.AddDays(30),
-            FechaSalida = hoy.AddDays(2),
-            NumeroAlbaran = "A001",
-            Nombre = juan.Nombre,
-            Direccion = juan.Direccion,
-            Telefono1 = juan.Telefono1,
-            Telefono2 = juan.Telefono2,
-            NIF = juan.NIF,
-            Modelo = "",
-            SintomasObservados = "",
-            ManoObra = 50,
-            Material = 30,
-            Lineas =
-            [
-                new() { Descripcion = "Servicio de asesoramiento", Cantidad = 1, Precio = 80 },
-                new() { Descripcion = "Carpeta de documentación", Cantidad = 2, Precio = 10 }
-            ],
-            Notas = "Entrega acordada con el cliente."
-        };
-
-        var entorno = new Entorno { Id = 1, Nombre = "Trabajo 1" };
-        entorno.Clientes.AddRange([juan, ana]);
-        entorno.Facturas.Add(factura);
-        return [entorno, new Entorno { Id = 2, Nombre = "Trabajo 2" }];
     }
 
     private static void FormatearElemento(object? sender, ListControlConvertEventArgs e) =>
@@ -366,7 +308,7 @@ public partial class Form1 : Form
             return;
         }
 
-        using var formulario = new FormDetalleFactura(factura, entorno.Nombre);
+        using var formulario = new FormDetalleFactura(factura, entorno.Nombre, entorno.Logo);
         formulario.ShowDialog(this);
     }
 

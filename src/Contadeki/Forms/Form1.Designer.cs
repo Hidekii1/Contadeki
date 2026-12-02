@@ -5,10 +5,10 @@ namespace Contadeki;
 
 partial class Form1
 {
-    private static readonly Color Papel = Color.White;
-    private static readonly Color Borde = Color.FromArgb(211, 221, 222);
+    private static Color Papel => Interfaz.Papel;
+    private static Color Borde => Interfaz.Oscuro ? Color.DimGray : Color.FromArgb(211, 221, 222);
     private static readonly Color Verde = Color.FromArgb(0, 94, 92);
-    private static readonly Color Seleccion = Color.FromArgb(218, 231, 229);
+    private static Color Seleccion => Interfaz.Oscuro ? Color.DarkSlateGray : Color.FromArgb(218, 231, 229);
     private static readonly Font Negrita = new(SystemFonts.MessageBoxFont!, FontStyle.Bold);
     private readonly ListBox listBoxClientes = CrearLista("Clientes", 56);
     private readonly ListBox listBoxFacturas = CrearLista("Facturas", 38);
@@ -45,18 +45,20 @@ partial class Form1
         StartPosition = FormStartPosition.CenterScreen;
         ClientSize = new Size(1180, 750);
         MinimumSize = new Size(950, 570);
-        BackColor = Color.FromArgb(247, 249, 250);
+        BackColor = Interfaz.Fondo;
         ForeColor = Interfaz.Tinta;
 
         var icono = Texto("▤", true);
         icono.BackColor = Verde;
         icono.Padding = new Padding(7, 5, 7, 5);
+        var configurar = Interfaz.Boton("Configuración");
+        configurar.Click += (_, _) => Configurar();
         var cabecera = Barra(Interfaz.Acciones(icono, Texto("Contadeki   /   Facturación", true)),
-            Interfaz.Acciones(Texto("Entorno activo"), comboEntornos, btnCrearEntorno, btnModificarEntorno, btnEliminarEntorno));
-        cabecera.BackColor = Interfaz.Tinta;
-        cabecera.ForeColor = Papel;
+            Interfaz.Acciones(Texto("Entorno activo"), comboEntornos, btnCrearEntorno, btnModificarEntorno, btnEliminarEntorno, configurar));
+        cabecera.BackColor = Color.FromArgb(25, 50, 67);
+        cabecera.ForeColor = Color.White;
         cabecera.Dock = DockStyle.Top;
-        btnEliminarEntorno.ForeColor = btnQuitarCliente.ForeColor = btnBorrarFactura.ForeColor = Color.Firebrick;
+        btnEliminarEntorno.ForeColor = btnQuitarCliente.ForeColor = btnBorrarFactura.ForeColor = Interfaz.Oscuro ? Color.LightCoral : Color.Firebrick;
 
         var columnas = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 2, Padding = new Padding(12) };
         columnas.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 59));
@@ -171,7 +173,7 @@ partial class Form1
             var linea = new Rectangle(area.X, area.Y, Math.Max(1, area.Width - 95), area.Height / 2);
             TextRenderer.DrawText(e.Graphics, c.Nombre, Negrita, linea, Interfaz.Tinta, flags);
             linea.Offset(0, linea.Height);
-            TextRenderer.DrawText(e.Graphics, $"{c.NIF}   ·   {c.Email}", Font, linea, Color.DarkSlateGray, flags);
+            TextRenderer.DrawText(e.Graphics, $"{c.NIF}   ·   {c.Email}", Font, linea, Interfaz.Oscuro ? Color.Gainsboro : Color.DarkSlateGray, flags);
         }
         else if (lista.Items[e.Index] is Factura f)
         {
@@ -187,7 +189,7 @@ partial class Form1
             {
                 using var color = new SolidBrush(f.Pagada == true ? Color.Honeydew : Color.OldLace);
                 e.Graphics.FillRectangle(color, etiqueta);
-                TextRenderer.DrawText(e.Graphics, textoEstado, Negrita, etiqueta, Interfaz.Tinta, flags | TextFormatFlags.HorizontalCenter);
+                TextRenderer.DrawText(e.Graphics, textoEstado, Negrita, etiqueta, Color.FromArgb(25, 50, 67), flags | TextFormatFlags.HorizontalCenter);
             }
         }
         else return;

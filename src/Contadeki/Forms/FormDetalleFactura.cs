@@ -12,7 +12,7 @@ public sealed class FormDetalleFactura : Form
     /// <param name="factura">La factura que se muestra.</param>
     public FormDetalleFactura(Factura factura) : this(factura, "") { }
 
-    internal FormDetalleFactura(Factura factura, string entorno)
+    internal FormDetalleFactura(Factura factura, string entorno, byte[]? logo = null)
     {
         Text = $"Factura #{factura.Id}";
         ClientSize = new Size(560, 520);
@@ -26,48 +26,60 @@ public sealed class FormDetalleFactura : Form
             Multiline = true,
             ReadOnly = true,
             AccessibleName = "Detalle de la factura",
-            BackColor = Color.White,
+            BackColor = Interfaz.Papel,
             ScrollBars = ScrollBars.Vertical,
             Dock = DockStyle.Fill,
             Text = detalle
         });
 
+        if (logo is not null)
+        {
+            var cabecera = LogoEmpresa.Vista(logo);
+            cabecera.Dock = DockStyle.Top;
+            Controls.Add(cabecera);
+        }
+
         var imprimir = Interfaz.Boton("Imprimir factura", true);
         imprimir.Dock = DockStyle.Bottom;
-        imprimir.Click += (_, _) => ImprimirFactura(this, factura, false, entorno);
+        imprimir.Click += (_, _) => ImprimirFactura(this, factura, false, entorno, logo);
         Controls.Add(imprimir);
     }
 
-    internal static void ImprimirFactura(Form ventana, Factura factura, bool pdf, string entorno)
+    internal static void ImprimirFactura(Form ventana, Factura factura, bool pdf, string entorno, byte[]? logo = null)
     {
         try
         {
-            using var documento = ImpresionFactura.CrearDocumento(factura, entorno);
+            using var imagen = LogoEmpresa.Abrir(logo);
+            using var documento = ImpresionFactura.CrearDocumento(factura, entorno, imagen);
             if (pdf)
             {
                 documento.PrinterSettings.PrinterName = "Microsoft Print to PDF";
                 if (!documento.PrinterSettings.IsValid)
                     throw new InvalidOperationException("Activa Microsoft Print to PDF en las características de Windows.");
-                using var destino = new SaveFileDialog { Filter = "Documento PDF (*.pdf)|*.pdf",
-                    FileName = $"Factura-{factura.Id}.pdf", DefaultExt = "pdf" };
-                if (destino.ShowDialog(ventana) != DialogResult.OK) return;
-                var temporal = Path.Combine(Path.GetDirectoryName(destino.FileName)!, $"{Guid.NewGuid():N}.pdf");
-                try
-                {
-                    documento.PrinterSettings.PrintToFile = true;
-                    documento.PrinterSettings.PrintFileName = temporal;
-                    documento.PrintController = new StandardPrintController();
-                    documento.Print();
-                    File.Move(temporal, destino.FileName, overwrite: true);
-                }
-                finally { File.Delete(temporal); }
-                return;
             }
-            using var dialogo = new PrintDialog { Document = documento, UseEXDialog = true };
-            if (dialogo.ShowDialog(ventana) == DialogResult.OK)
+            else if (!VistaImpresion.Confirmar(ventana, documento)) return;
+
+            if (!pdf && !documento.PrinterSettings.PrintToFile)
             {
                 documento.Print();
+                return;
             }
+
+            var extension = pdf || documento.PrinterSettings.PrinterName == "Microsoft Print to PDF" ? "pdf" : "prn";
+            using var destino = new SaveFileDialog { Filter = extension == "pdf"
+                ? "Documento PDF (*.pdf)|*.pdf" : "Archivo de impresión (*.prn)|*.prn",
+                FileName = $"Factura-{factura.Id}.{extension}", DefaultExt = extension };
+            if (destino.ShowDialog(ventana) != DialogResult.OK) return;
+            var temporal = Path.Combine(Path.GetDirectoryName(destino.FileName)!, $"{Guid.NewGuid():N}.{extension}");
+            try
+            {
+                documento.PrinterSettings.PrintToFile = true;
+                documento.PrinterSettings.PrintFileName = temporal;
+                documento.PrintController = new StandardPrintController();
+                documento.Print();
+                File.Move(temporal, destino.FileName, overwrite: true);
+            }
+            finally { File.Delete(temporal); }
         }
         catch (Exception error) when (error is InvalidPrinterException or ExternalException or InvalidOperationException or IOException or UnauthorizedAccessException)
         {

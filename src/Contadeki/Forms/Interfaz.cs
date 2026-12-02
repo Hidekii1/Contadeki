@@ -2,8 +2,10 @@ namespace Contadeki;
 
 internal static class Interfaz
 {
-    internal static readonly Color Tinta = Color.FromArgb(25, 50, 67);
-    internal static readonly Color Fondo = Color.FromArgb(239, 244, 246);
+    internal static bool Oscuro => Application.IsDarkModeEnabled;
+    internal static Color Papel => Oscuro ? Color.FromArgb(43, 46, 49) : Color.White;
+    internal static Color Tinta => Oscuro ? Color.WhiteSmoke : Color.FromArgb(25, 50, 67);
+    internal static Color Fondo => Oscuro ? Color.FromArgb(32, 35, 38) : Color.FromArgb(239, 244, 246);
     private static readonly Color Acento = Color.FromArgb(0, 105, 101);
     private static readonly Font FuenteTitulo = new(SystemFonts.MessageBoxFont!.FontFamily, 16, FontStyle.Bold);
 
@@ -20,7 +22,7 @@ internal static class Interfaz
             Text = texto, AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink,
             FlatStyle = FlatStyle.Flat, Padding = new Padding(8, 4, 8, 4),
             ForeColor = principal ? Color.White : Tinta,
-            BackColor = principal ? Acento : Color.White,
+            BackColor = principal ? Acento : Papel,
             Margin = new Padding(0, 3, 6, 3)
         };
         boton.FlatAppearance.BorderColor = principal ? Acento : Color.SlateGray;
@@ -39,7 +41,7 @@ internal static class Interfaz
         var tabla = new TableLayoutPanel
         {
             ColumnCount = 2, AutoSize = true, Dock = DockStyle.Top,
-            Padding = new Padding(12), BackColor = Color.White
+            Padding = new Padding(12), BackColor = Interfaz.Papel
         };
         tabla.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
         tabla.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));

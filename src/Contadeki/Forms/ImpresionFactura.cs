@@ -6,15 +6,17 @@ namespace Contadeki;
 internal sealed class ImpresionFactura
 {
     private readonly Factura _factura;
+    private readonly Image? _logo;
     private readonly List<FilaFactura> _filas;
     private readonly FilaFactura _cabeceraTabla;
     private int _indice;
     private int _pagina;
     private string[]? _continuacion;
 
-    internal ImpresionFactura(Factura factura, string entorno)
+    internal ImpresionFactura(Factura factura, string entorno, Image? logo = null)
     {
         _factura = factura;
+        _logo = logo;
         _filas = PlantillaFactura.Filas(factura, entorno).ToList();
         _cabeceraTabla = _filas.Single(f => f.Tipo == TipoFila.Columnas);
 
@@ -34,16 +36,22 @@ internal sealed class ImpresionFactura
         _filas.Add(new(TipoFila.Texto, string.Join(Environment.NewLine, detalles)));
     }
 
-    internal static PrintDocument CrearDocumento(Factura factura, string entorno)
+    internal static PrintDocument CrearDocumento(Factura factura, string entorno, Image? logo = null)
     {
-        var documento = new PrintDocument { DocumentName = $"Factura #{factura.Id}", OriginAtMargins = true };
-        documento.DefaultPageSettings.Margins = new Margins(60, 60, 55, 55);
+        var documento = new PrintDocument { DocumentName = $"Factura #{factura.Id}" };
+        documento.DefaultPageSettings.Margins = new Margins(15, 15, 15, 15);
         ImpresionFactura? impresion = null;
-        documento.BeginPrint += (_, _) => impresion = new ImpresionFactura(factura, entorno);
+        documento.BeginPrint += (_, _) => impresion = new ImpresionFactura(factura, entorno, logo);
         documento.PrintPage += (_, pagina) =>
         {
             var g = pagina.Graphics ?? throw new InvalidOperationException("No se pudo preparar la página.");
-            pagina.HasMorePages = impresion!.DibujarPagina(g, pagina.MarginBounds.Size);
+            var imprimible = pagina.PageSettings.PrintableArea;
+            var area = RectangleF.Intersect(imprimible, pagina.MarginBounds);
+            // La vista previa empieza en el borde del papel y la impresora en su primer punto imprimible.
+            bool previa = documento.PrintController.IsPreview;
+            if (previa) g.FillRectangle(Brushes.White, pagina.PageBounds);
+            g.TranslateTransform(area.X - (previa ? 0 : imprimible.X), area.Y - (previa ? 0 : imprimible.Y));
+            pagina.HasMorePages = impresion!.DibujarPagina(g, area.Size);
         };
         return documento;
     }
@@ -57,8 +65,8 @@ internal sealed class ImpresionFactura
         using var normal = new Font("Segoe UI", 10);
         using var negrita = new Font(normal, FontStyle.Bold);
         using var grande = new Font(normal.FontFamily, 17, FontStyle.Bold);
-        using var tinta = new SolidBrush(Interfaz.Tinta);
-        using var suave = new SolidBrush(Interfaz.Fondo);
+        using var tinta = new SolidBrush(Color.FromArgb(25, 50, 67));
+        using var suave = new SolidBrush(Color.FromArgb(239, 244, 246));
         using var insignia = new SolidBrush(PlantillaFactura.FondoEstado(_factura));
         using var borde = new Pen(Color.FromArgb(195, 207, 210), 0.8f);
         using var formato = new StringFormat { FormatFlags = StringFormatFlags.LineLimit };
@@ -67,12 +75,28 @@ internal sealed class ImpresionFactura
         g.DrawString($"Factura #{_factura.Id}", negrita, tinta, PointF.Empty);
         g.DrawString($"Página {++_pagina}", normal, tinta, new RectangleF(0, 0, area.Width, 30), derecha);
         float y = 33;
+        if (_pagina == 1 && _logo is not null)
+        {
+            float escala = Math.Min(area.Width * 0.32f / _logo.Width, Math.Min(65, area.Height * 0.12f) / _logo.Height);
+            g.DrawImage(_logo, 0, y, _logo.Width * escala, _logo.Height * escala);
+            y += _logo.Height * escala + margen;
+        }
         if (_filas[_indice].Tipo == TipoFila.Concepto)
             DibujarFila(_cabeceraTabla, _cabeceraTabla.Celdas, true, out _);
         var inicio = y;
         while (_indice < _filas.Count)
         {
             var fila = _filas[_indice];
+            if (fila.Tipo == TipoFila.Importe && _filas[_indice - 1].Tipo != TipoFila.Importe && _continuacion is null)
+            {
+                // Alinea el resumen al pie si cabe entero junto con las notas y el detalle.
+                float antes = y;
+                bool cabe = true;
+                for (int i = _indice; cabe && i < _filas.Count; i++)
+                    cabe = DibujarFila(_filas[i], _filas[i].Celdas, false, out _, medir: true);
+                float hueco = area.Height - y;
+                y = antes + (cabe ? Math.Max(0, hueco - 1) : 0);
+            }
             if (fila.Tipo == TipoFila.Columnas && area.Height - y < 72 && y > inicio) return true;
             if (!DibujarFila(fila, _continuacion ?? fila.Celdas, y == inicio, out var resto)) return true;
             _continuacion = resto;
@@ -81,7 +105,7 @@ internal sealed class ImpresionFactura
         }
         return false;
 
-        bool DibujarFila(FilaFactura fila, string[] textos, bool permitirCorte, out string[]? resto)
+        bool DibujarFila(FilaFactura fila, string[] textos, bool permitirCorte, out string[]? resto, bool medir = false)
         {
             resto = null;
             var tipo = fila.Tipo;
@@ -117,6 +141,11 @@ internal sealed class ImpresionFactura
             }
 
             alto += margen * 2;
+            if (medir)
+            {
+                y += alto + (tabla ? 0 : 6);
+                return true;
+            }
             float x = 0;
             if (tipo == TipoFila.Destinatario) g.DrawLine(borde, 0, y, area.Width, y);
             for (int i = 0; i < textos.Length; i++)

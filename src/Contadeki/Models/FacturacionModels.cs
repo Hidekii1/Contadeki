@@ -141,6 +141,8 @@ public sealed class Entorno
     /// <summary>Obtiene o establece el nombre del entorno.</summary>
     public required string Nombre { get; set; }
 
+    internal byte[]? Logo { get; set; }
+
     /// <summary>Obtiene la colección de clientes del entorno.</summary>
     public List<Cliente> Clientes { get; } = [];
 

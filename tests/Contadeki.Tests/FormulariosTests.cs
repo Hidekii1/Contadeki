@@ -11,10 +11,23 @@ public sealed class FormulariosTests : IDisposable
     public void Dispose() => File.Delete(_ruta);
 
     [Fact]
+    public Task PrimeraApertura_MuestraEspaciosClientesYFacturasVaciosAsync() =>
+        EjecutarEnStaAsync(() =>
+        {
+            using var formulario = new Form1(new BaseDatos(_ruta));
+            var controles = formulario.Descendientes().ToList();
+            Assert.Empty(Assert.Single(controles.OfType<ComboBox>()).Items);
+            Assert.All(controles.OfType<ListBox>(), lista => Assert.Empty(lista.Items));
+            Assert.True(Assert.Single(controles.OfType<Button>(), b => b.Text == "Crear entorno").Enabled);
+        });
+
+    [Fact]
     public Task FormularioPrincipal_FiltraFacturasYLimpiaListadosAlCambiarDeEntornoAsync() =>
         EjecutarEnStaAsync(() =>
         {
-            using var formulario = new Form1(new BaseDatos(_ruta)) { Opacity = 0, ShowInTaskbar = false };
+            var db = new BaseDatos(_ruta);
+            DatosDePrueba.Preparar(db);
+            using var formulario = new Form1(db) { Opacity = 0, ShowInTaskbar = false };
             formulario.Show();
             var controles = formulario.Descendientes();
             var entornos = Assert.Single(controles.OfType<ComboBox>());
@@ -83,6 +96,7 @@ public sealed class FormulariosTests : IDisposable
             formulario.Show();
             var controles = formulario.Descendientes();
             var pestanas = Assert.Single(controles.OfType<TabControl>());
+            Assert.DoesNotContain(pestanas.TabPages.Cast<TabPage>(), p => p.Text == "Emisor y pago");
             pestanas.SelectedTab = pestanas.TabPages.Cast<TabPage>().Single(pagina => pagina.Text == "Líneas e importes");
             var listado = Assert.Single(controles.OfType<ListBox>());
             var agregar = Assert.Single(controles.OfType<Button>(), boton => boton.Text == "Agregar línea");

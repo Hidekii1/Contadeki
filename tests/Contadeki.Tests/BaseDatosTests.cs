@@ -21,12 +21,12 @@ public sealed class BaseDatosTests : IDisposable
             var anterior = Path.Combine(carpeta.FullName, "Simafich", "simafich.db");
             Assert.Equal(actual, BaseDatos.ResolverRuta(carpeta.FullName));
             var datos = new BaseDatos(anterior);
-            datos.Inicializar(() => []);
+            datos.Inicializar();
             datos.CrearEntorno("Mi negocio");
             var reabierta = new BaseDatos(BaseDatos.ResolverRuta(carpeta.FullName));
             Assert.Equal("Mi negocio", Assert.Single(reabierta.Cargar()).Nombre);
 
-            new BaseDatos(actual).Inicializar(() => []);
+            new BaseDatos(actual).Inicializar();
             Assert.Equal(actual, BaseDatos.ResolverRuta(carpeta.FullName));
         }
         finally
@@ -44,6 +44,8 @@ public sealed class BaseDatosTests : IDisposable
             try
             {
                 var db = new BaseDatos(_ruta);
+                db.Inicializar();
+                db.CrearEntorno("Taller");
                 using (var principal = new Form1(db) { ShowInTaskbar = false, Opacity = 0 })
                 {
                     principal.Show();
@@ -81,7 +83,7 @@ public sealed class BaseDatosTests : IDisposable
     public void ConservaLaFacturaCompletaAlReabrir()
     {
         var db = new BaseDatos(_ruta);
-        db.Inicializar(() => []);
+        db.Inicializar();
         int entorno = db.CrearEntorno("Taller");
         var cliente = new Cliente
         {
@@ -104,7 +106,7 @@ public sealed class BaseDatosTests : IDisposable
         db.RenombrarEntorno(entorno, "Taller principal");
 
         var reabierta = new BaseDatos(_ruta);
-        reabierta.Inicializar(() => throw new Exception("Los ejemplos solo se cargan la primera vez."));
+        reabierta.Inicializar();
         var guardado = Assert.Single(reabierta.Cargar());
         Assert.Equal((entorno, "Taller principal"), (guardado.Id, guardado.Nombre));
         var c = Assert.Single(guardado.Clientes);
@@ -123,16 +125,38 @@ public sealed class BaseDatosTests : IDisposable
     }
 
     [Fact]
+    public void GuardaElTemaDelUsuarioYElLogoSoloEnSuEmpresa()
+    {
+        var db = new BaseDatos(_ruta);
+        db.Inicializar();
+        int taller = db.CrearEntorno("Taller");
+        db.CrearEntorno("Estudio");
+        Assert.Equal(SystemColorMode.System, db.LeerTema());
+        byte[] logo = [1, 2, 3];
+        db.GuardarConfiguracion(SystemColorMode.Dark, taller, logo);
+        var reabierta = new BaseDatos(_ruta);
+        Assert.Equal(SystemColorMode.Dark, reabierta.LeerTema());
+        Assert.Equal(logo, reabierta.Cargar()[0].Logo);
+        Assert.Null(reabierta.Cargar()[1].Logo);
+        reabierta.GuardarConfiguracion(SystemColorMode.Classic, null, null);
+        Assert.Equal(logo, db.Cargar()[0].Logo);
+        reabierta.GuardarConfiguracion(SystemColorMode.Classic, taller, null);
+        Assert.Null(db.Cargar()[0].Logo);
+    }
+
+    [Fact]
     public void ActualizaUnaBaseAnteriorYConservaElCobroAlReabrir()
     {
         var db = new BaseDatos(_ruta);
-        using (var formulario = new Form1(db)) { }
+        DatosDePrueba.Preparar(db);
         var original = Assert.Single(db.Cargar()[0].Facturas);
         using (var conexion = new SqliteConnection($"Data Source={_ruta};Pooling=False"))
         {
             conexion.Open();
             using var cmd = conexion.CreateCommand();
             cmd.CommandText = """
+                DROP TABLE Configuracion;
+                ALTER TABLE Entornos DROP COLUMN Logo;
                 DROP TABLE Cobros;
                 ALTER TABLE Facturas DROP COLUMN Emisor;
                 ALTER TABLE Facturas DROP COLUMN NifEmisor;
@@ -143,7 +167,7 @@ public sealed class BaseDatosTests : IDisposable
                 """;
             cmd.ExecuteNonQuery();
         }
-        db.Inicializar(() => throw new InvalidOperationException());
+        db.Inicializar();
         var entorno = db.Cargar()[0];
         var recuperada = Assert.Single(entorno.Facturas);
         Assert.Equal(original.Total, recuperada.Total);
@@ -161,8 +185,7 @@ public sealed class BaseDatosTests : IDisposable
     public void AislaLosEntornosYProtegeLosClientesConFacturas()
     {
         var db = new BaseDatos(_ruta);
-        // El formulario utiliza su inicialización normal sobre una base temporal.
-        using (var formulario = new Form1(db)) { }
+        DatosDePrueba.Preparar(db);
         var iniciales = db.Cargar();
         var primero = iniciales[0];
         var segundo = iniciales[1];
@@ -191,7 +214,7 @@ public sealed class BaseDatosTests : IDisposable
     public void UnFalloAlGuardarLasLineasRevierteTodaLaFactura()
     {
         var db = new BaseDatos(_ruta);
-        using (var formulario = new Form1(db)) { }
+        DatosDePrueba.Preparar(db);
         var entorno = db.Cargar()[0];
         var factura = Assert.Single(entorno.Facturas);
         using var conexion = new SqliteConnection(new SqliteConnectionStringBuilder { DataSource = _ruta, Pooling = false }.ToString());

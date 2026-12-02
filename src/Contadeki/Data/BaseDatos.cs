@@ -20,7 +20,7 @@ internal sealed class BaseDatos(string ruta)
         DataSource = ruta, ForeignKeys = true, Pooling = false, DefaultTimeout = 5
     }.ToString();
 
-    internal void Inicializar(Func<Entorno[]> ejemplos)
+    internal void Inicializar()
     {
         Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(ruta))!);
         EnTransaccion(tx =>
@@ -28,9 +28,13 @@ internal sealed class BaseDatos(string ruta)
             using var version = Comando(tx, "PRAGMA user_version");
             switch ((long)version.ExecuteScalar()!)
             {
-                case 2: return 0;
+                case 3: return 0;
+                case 2:
+                    AgregarConfiguracion(tx);
+                    return 0;
                 case 1:
                     AgregarDatosFacturacion(tx);
+                    AgregarConfiguracion(tx);
                     return 0;
                 case 0: break;
                 default: throw new InvalidDataException("Versión de la base de datos incompatible.");
@@ -60,20 +64,7 @@ internal sealed class BaseDatos(string ruta)
                 """);
             esquema.ExecuteNonQuery();
             AgregarDatosFacturacion(tx);
-            foreach (var entorno in ejemplos())
-            {
-                using var insertar = Comando(tx, """
-                    INSERT INTO Entornos (Id, Nombre, UltimoCliente, UltimaFactura)
-                    VALUES ($id, $nombre, $cliente, $factura)
-                    """, ("id", entorno.Id), ("nombre", entorno.Nombre),
-                    ("cliente", entorno.Clientes.Max(c => (int?)c.Id) ?? 0),
-                    ("factura", entorno.Facturas.Max(f => (int?)f.Id) ?? 0));
-                insertar.ExecuteNonQuery();
-                foreach (var cliente in entorno.Clientes)
-                    InsertarCliente(tx, entorno.Id, cliente.Id, cliente);
-                foreach (var factura in entorno.Facturas)
-                    InsertarFactura(tx, entorno.Id, factura.Id, factura);
-            }
+            AgregarConfiguracion(tx);
             return 0;
         });
     }
@@ -94,12 +85,41 @@ internal sealed class BaseDatos(string ruta)
         cmd.ExecuteNonQuery();
     }
 
+    private static void AgregarConfiguracion(SqliteTransaction tx)
+    {
+        using var cmd = Comando(tx, """
+            ALTER TABLE Entornos ADD COLUMN Logo BLOB;
+            CREATE TABLE Configuracion (Id INTEGER PRIMARY KEY CHECK(Id=1), Tema INTEGER NOT NULL);
+            INSERT INTO Configuracion VALUES (1, $sistema);
+            PRAGMA user_version=3;
+            """, ("sistema", (int)SystemColorMode.System));
+        cmd.ExecuteNonQuery();
+    }
+
+    internal SystemColorMode LeerTema() => EnTransaccion(tx =>
+    {
+        using var cmd = Comando(tx, "SELECT Tema FROM Configuracion WHERE Id=1");
+        return (SystemColorMode)Convert.ToInt32(cmd.ExecuteScalar());
+    }, lectura: true);
+
+    internal void GuardarConfiguracion(SystemColorMode tema, int? entornoModificado, byte[]? logo) =>
+        EnTransaccion(tx =>
+        {
+            if (entornoModificado is int id)
+            {
+                using var cambio = Comando(tx, "UPDATE Entornos SET Logo=$logo WHERE Id=$id", ("id", id), ("logo", logo));
+                if (cambio.ExecuteNonQuery() != 1) throw new InvalidOperationException("El entorno ya no existe.");
+            }
+            using var cmd = Comando(tx, "UPDATE Configuracion SET Tema=$tema WHERE Id=1", ("tema", (int)tema));
+            return cmd.ExecuteNonQuery();
+        });
+
     internal Entorno[] Cargar() => EnTransaccion(tx =>
     {
         var entornos = new Dictionary<int, Entorno>();
-        Leer(tx, "SELECT Id, Nombre FROM Entornos ORDER BY Id", r =>
+        Leer(tx, "SELECT Id, Nombre, Logo FROM Entornos ORDER BY Id", r =>
         {
-            var entorno = new Entorno { Id = r.GetInt32(0), Nombre = r.GetString(1) };
+            var entorno = new Entorno { Id = r.GetInt32(0), Nombre = r.GetString(1), Logo = r.IsDBNull(2) ? null : (byte[])r[2] };
             entornos.Add(entorno.Id, entorno);
         });
         Leer(tx, """

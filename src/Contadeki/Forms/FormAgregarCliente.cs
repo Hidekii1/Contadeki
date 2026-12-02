@@ -15,7 +15,7 @@ public sealed class FormAgregarCliente : Form
         ClientSize = new Size(480, 360);
         MinimumSize = new Size(360, 280);
         var campos = Interfaz.Campos();
-        var contenido = new Panel { Dock = DockStyle.Fill, AutoScroll = true, BackColor = Color.White };
+        var contenido = new Panel { Dock = DockStyle.Fill, AutoScroll = true, BackColor = Interfaz.Papel };
         contenido.Controls.Add(campos);
         Controls.Add(contenido);
 
