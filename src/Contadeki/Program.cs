@@ -16,7 +16,7 @@ namespace Contadeki
                 var datos = new Data.BaseDatos(Data.BaseDatos.RutaPredeterminada);
                 datos.Inicializar();
                 Application.SetColorMode(datos.LeerTema());
-                using var formulario = new Form1(datos, inicializada: true);
+                using var formulario = new FormularioPrincipal(datos, inicializada: true);
                 Application.Run(formulario);
             }
             catch (Exception error) when (error is Microsoft.Data.Sqlite.SqliteException or IOException

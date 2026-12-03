@@ -10,7 +10,9 @@ public sealed class FormDetalleFactura : Form
 {
     /// <summary>Inicializa el formulario de detalle de la factura.</summary>
     /// <param name="factura">La factura que se muestra.</param>
-    public FormDetalleFactura(Factura factura) : this(factura, "") { }
+    public FormDetalleFactura(Factura factura) : this(factura, "")
+    {
+    }
 
     internal FormDetalleFactura(Factura factura, string entorno, byte[]? logo = null)
     {
@@ -34,18 +36,18 @@ public sealed class FormDetalleFactura : Form
 
         if (logo is not null)
         {
-            var cabecera = LogoEmpresa.Vista(logo);
+            var cabecera = LogoEmpresa.CrearVista(logo);
             cabecera.Dock = DockStyle.Top;
             Controls.Add(cabecera);
         }
 
-        var imprimir = Interfaz.Boton("Imprimir factura", true);
+        var imprimir = Interfaz.CrearBoton("Imprimir factura", true);
         imprimir.Dock = DockStyle.Bottom;
-        imprimir.Click += (_, _) => ImprimirFactura(this, factura, false, entorno, logo);
+        imprimir.Click += (_, _) => Imprimir(this, factura, false, entorno, logo);
         Controls.Add(imprimir);
     }
 
-    internal static void ImprimirFactura(Form ventana, Factura factura, bool pdf, string entorno, byte[]? logo = null)
+    internal static void Imprimir(Form ventana, Factura factura, bool pdf, string entorno, byte[]? logo = null)
     {
         try
         {
@@ -55,9 +57,14 @@ public sealed class FormDetalleFactura : Form
             {
                 documento.PrinterSettings.PrinterName = "Microsoft Print to PDF";
                 if (!documento.PrinterSettings.IsValid)
+                {
                     throw new InvalidOperationException("Activa Microsoft Print to PDF en las características de Windows.");
+                }
             }
-            else if (!VistaImpresion.Confirmar(ventana, documento)) return;
+            else if (!VistaImpresion.Confirmar(ventana, documento))
+            {
+                return;
+            }
 
             if (!pdf && !documento.PrinterSettings.PrintToFile)
             {
@@ -66,10 +73,18 @@ public sealed class FormDetalleFactura : Form
             }
 
             var extension = pdf || documento.PrinterSettings.PrinterName == "Microsoft Print to PDF" ? "pdf" : "prn";
-            using var destino = new SaveFileDialog { Filter = extension == "pdf"
+            using var destino = new SaveFileDialog
+            {
+                Filter = extension == "pdf"
                 ? "Documento PDF (*.pdf)|*.pdf" : "Archivo de impresión (*.prn)|*.prn",
-                FileName = $"Factura-{factura.Id}.{extension}", DefaultExt = extension };
-            if (destino.ShowDialog(ventana) != DialogResult.OK) return;
+                FileName = $"Factura-{factura.Id}.{extension}",
+                DefaultExt = extension
+            };
+            if (destino.ShowDialog(ventana) != DialogResult.OK)
+            {
+                return;
+            }
+
             var temporal = Path.Combine(Path.GetDirectoryName(destino.FileName)!, $"{Guid.NewGuid():N}.{extension}");
             try
             {
@@ -79,7 +94,10 @@ public sealed class FormDetalleFactura : Form
                 documento.Print();
                 File.Move(temporal, destino.FileName, overwrite: true);
             }
-            finally { File.Delete(temporal); }
+            finally
+            {
+                File.Delete(temporal);
+            }
         }
         catch (Exception error) when (error is InvalidPrinterException or ExternalException or InvalidOperationException or IOException or UnauthorizedAccessException)
         {
@@ -98,7 +116,7 @@ public sealed class FormDetalleFactura : Form
         detalle.AppendLine($"Dirección: {factura.Direccion}");
         detalle.AppendLine($"Teléfono 1: {factura.Telefono1}");
         detalle.AppendLine($"Teléfono 2: {factura.Telefono2}");
-        detalle.AppendLine($"N.I.F.: {factura.NIF}");
+        detalle.AppendLine($"N.I.F.: {factura.Nif}");
         detalle.AppendLine($"Fecha entrada: {factura.FechaEntrada:dd/MM/yyyy}");
         detalle.AppendLine($"Fecha salida: {factura.FechaSalida:dd/MM/yyyy}");
         detalle.AppendLine($"Estado de cobro: {factura.EstadoCobro}");
@@ -114,12 +132,19 @@ public sealed class FormDetalleFactura : Form
             detalle.AppendLine($"- {linea.Descripcion} | Cantidad: {linea.Cantidad} | Precio: {linea.Precio:C} | Subtotal: {linea.Importe:C}");
         }
         detalle.AppendLine();
-        if (factura.ManoObra != 0) detalle.AppendLine($"Mano de obra: {factura.ManoObra:C}");
-        if (factura.Material != 0) detalle.AppendLine($"Material: {factura.Material:C}");
+        if (factura.ManoObra != 0)
+        {
+            detalle.AppendLine($"Mano de obra: {factura.ManoObra:C}");
+        }
+
+        if (factura.Material != 0)
+        {
+            detalle.AppendLine($"Material: {factura.Material:C}");
+        }
 
         var (subtotal, iva, total) = factura.CalcularImportes();
         detalle.AppendLine($"Subtotal: {subtotal:C}");
-        detalle.AppendLine($"IVA ({Factura.TasaIVA * 100:0}%): {iva:C}");
+        detalle.AppendLine($"IVA ({Factura.TasaIva * 100:0}%): {iva:C}");
         detalle.AppendLine($"Total: {total:C}");
         detalle.AppendLine();
         AgregarSiTieneValor("Notas", factura.Notas);
@@ -129,7 +154,10 @@ public sealed class FormDetalleFactura : Form
 
         void AgregarSiTieneValor(string etiqueta, string? valor)
         {
-            if (!string.IsNullOrWhiteSpace(valor)) detalle.AppendLine($"{etiqueta}: {valor}");
+            if (!string.IsNullOrWhiteSpace(valor))
+            {
+                detalle.AppendLine($"{etiqueta}: {valor}");
+            }
         }
     }
 }

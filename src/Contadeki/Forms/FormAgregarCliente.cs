@@ -6,7 +6,11 @@ namespace Contadeki;
 public sealed class FormAgregarCliente : Form
 {
     /// <summary>Obtiene el cliente creado tras confirmar el alta.</summary>
-    public Cliente? Cliente { get; private set; }
+    public Cliente? Cliente
+    {
+        get;
+        private set;
+    }
 
     /// <summary>Inicializa el formulario de alta de clientes.</summary>
     public FormAgregarCliente()
@@ -14,8 +18,13 @@ public sealed class FormAgregarCliente : Form
         Text = "Nuevo cliente";
         ClientSize = new Size(480, 360);
         MinimumSize = new Size(360, 280);
-        var campos = Interfaz.Campos();
-        var contenido = new Panel { Dock = DockStyle.Fill, AutoScroll = true, BackColor = Interfaz.Papel };
+        var campos = Interfaz.CrearTablaCampos();
+        var contenido = new Panel
+        {
+            Dock = DockStyle.Fill,
+            AutoScroll = true,
+            BackColor = Interfaz.Papel
+        };
         contenido.Controls.Add(campos);
         Controls.Add(contenido);
 
@@ -23,10 +32,14 @@ public sealed class FormAgregarCliente : Form
         var telefono1 = AgregarCampo("Teléfono 1");
         var telefono2 = AgregarCampo("Teléfono 2");
         var email = AgregarCampo("Correo electrónico");
-        var direccion = AgregarCampo("Dirección", new TextBox { Multiline = true, Height = 48 });
+        var direccion = AgregarCampo("Dirección", new TextBox
+        {
+            Multiline = true,
+            Height = 48
+        });
         var nif = AgregarCampo("NIF");
 
-        var aceptar = Interfaz.Boton("Guardar cliente", true);
+        var aceptar = Interfaz.CrearBoton("Guardar cliente", true);
         aceptar.Click += (_, _) =>
         {
             Cliente = new Cliente
@@ -36,16 +49,16 @@ public sealed class FormAgregarCliente : Form
                 Telefono2 = telefono2.Text,
                 Email = email.Text,
                 Direccion = direccion.Text,
-                NIF = nif.Text
+                Nif = nif.Text
             };
             DialogResult = DialogResult.OK;
         };
-        Interfaz.PieDialogo(this, aceptar);
+        Interfaz.AgregarPieDialogo(this, aceptar);
 
         TextBox AgregarCampo(string etiqueta, TextBox? campo = null)
         {
             campo ??= new TextBox();
-            Interfaz.Campo(campos, etiqueta, campo);
+            Interfaz.AgregarCampo(campos, etiqueta, campo);
             return campo;
         }
     }

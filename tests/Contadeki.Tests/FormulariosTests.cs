@@ -11,25 +11,29 @@ public sealed class FormulariosTests : IDisposable
     public void Dispose() => File.Delete(_ruta);
 
     [Fact]
-    public Task PrimeraApertura_MuestraEspaciosClientesYFacturasVaciosAsync() =>
+    public Task MuestraClientesYFacturasVaciosEnLaPrimeraAperturaAsync() =>
         EjecutarEnStaAsync(() =>
         {
-            using var formulario = new Form1(new BaseDatos(_ruta));
-            var controles = formulario.Descendientes().ToList();
+            using var formulario = new FormularioPrincipal(new BaseDatos(_ruta));
+            var controles = formulario.EnumerarDescendientes().ToList();
             Assert.Empty(Assert.Single(controles.OfType<ComboBox>()).Items);
             Assert.All(controles.OfType<ListBox>(), lista => Assert.Empty(lista.Items));
-            Assert.True(Assert.Single(controles.OfType<Button>(), b => b.Text == "Crear entorno").Enabled);
+            Assert.True(Assert.Single(controles.OfType<Button>(), boton => boton.Text == "Crear entorno").Enabled);
         });
 
     [Fact]
-    public Task FormularioPrincipal_FiltraFacturasYLimpiaListadosAlCambiarDeEntornoAsync() =>
+    public Task FiltraFacturasYLimpiaListadosAlCambiarDeEntornoAsync() =>
         EjecutarEnStaAsync(() =>
         {
-            var db = new BaseDatos(_ruta);
-            DatosDePrueba.Preparar(db);
-            using var formulario = new Form1(db) { Opacity = 0, ShowInTaskbar = false };
+            var baseDatos = new BaseDatos(_ruta);
+            DatosDePrueba.Preparar(baseDatos);
+            using var formulario = new FormularioPrincipal(baseDatos)
+            {
+                Opacity = 0,
+                ShowInTaskbar = false
+            };
             formulario.Show();
-            var controles = formulario.Descendientes();
+            var controles = formulario.EnumerarDescendientes();
             var entornos = Assert.Single(controles.OfType<ComboBox>());
             var clientes = Assert.Single(controles.OfType<ListBox>(), lista => lista.AccessibleName == "Clientes");
             var facturas = Assert.Single(controles.OfType<ListBox>(), lista => lista.AccessibleName == "Facturas");
@@ -42,8 +46,8 @@ public sealed class FormulariosTests : IDisposable
             Assert.StartsWith("#1 ", resumen);
             Assert.Contains(factura.Total.ToString("C"), resumen);
             Assert.True(detalle.Enabled);
-            var buscar = Assert.Single(controles.OfType<TextBox>(), t => t.AccessibleName == "Buscar cliente o NIF");
-            buscar.Text = factura.NIF;
+            var buscar = Assert.Single(controles.OfType<TextBox>(), campo => campo.AccessibleName == "Buscar cliente o NIF");
+            buscar.Text = factura.Nif;
             Assert.Single(clientes.Items.Cast<object>());
             buscar.Text = "sin coincidencias";
             Assert.Empty(clientes.Items);
@@ -51,11 +55,11 @@ public sealed class FormulariosTests : IDisposable
             Assert.False(detalle.Enabled);
             buscar.Clear();
             var botonesFiltro = controles.OfType<RadioButton>().ToList();
-            botonesFiltro.Single(b => b.Text == "Pendientes").Checked = true;
+            botonesFiltro.Single(boton => boton.Text == "Pendientes").Checked = true;
             Assert.Empty(facturas.Items);
-            botonesFiltro.Single(b => b.Text == "Pagadas").Checked = true;
+            botonesFiltro.Single(boton => boton.Text == "Pagadas").Checked = true;
             Assert.Same(factura, facturas.SelectedItem);
-            botonesFiltro.Single(b => b.Text == "Todas").Checked = true;
+            botonesFiltro.Single(boton => boton.Text == "Todas").Checked = true;
             var anchoInicial = facturas.Width;
             formulario.Size = formulario.MinimumSize;
             Assert.InRange(facturas.Width, 1, anchoInicial - 1);
@@ -81,7 +85,7 @@ public sealed class FormulariosTests : IDisposable
         });
 
     [Fact]
-    public Task AgregarFactura_MuestraLasLineasYGuardaSusImportesAsync() =>
+    public Task MuestraLasLineasYGuardaSusImportesAlAgregarFacturaAsync() =>
         EjecutarEnStaAsync(() =>
         {
             var cliente = new Cliente
@@ -90,13 +94,17 @@ public sealed class FormulariosTests : IDisposable
                 Nombre = "Cliente de prueba",
                 Direccion = "Dirección de prueba",
                 Telefono1 = "600000000",
-                NIF = "12345678A"
+                Nif = "12345678A"
             };
-            using var formulario = new FormAgregarFactura(cliente) { Opacity = 0, ShowInTaskbar = false };
+            using var formulario = new FormAgregarFactura(cliente)
+            {
+                Opacity = 0,
+                ShowInTaskbar = false
+            };
             formulario.Show();
-            var controles = formulario.Descendientes();
+            var controles = formulario.EnumerarDescendientes();
             var pestanas = Assert.Single(controles.OfType<TabControl>());
-            Assert.DoesNotContain(pestanas.TabPages.Cast<TabPage>(), p => p.Text == "Emisor y pago");
+            Assert.DoesNotContain(pestanas.TabPages.Cast<TabPage>(), pagina => pagina.Text == "Emisor y pago");
             pestanas.SelectedTab = pestanas.TabPages.Cast<TabPage>().Single(pagina => pagina.Text == "Líneas e importes");
             var listado = Assert.Single(controles.OfType<ListBox>());
             var agregar = Assert.Single(controles.OfType<Button>(), boton => boton.Text == "Agregar línea");
@@ -123,7 +131,11 @@ public sealed class FormulariosTests : IDisposable
             Assert.Equal(cliente.Id, factura.ClienteId);
             Assert.Equal(21m, Assert.Single(factura.Lineas).Importe);
 
-            using var detalle = new FormDetalleFactura(factura) { Opacity = 0, ShowInTaskbar = false };
+            using var detalle = new FormDetalleFactura(factura)
+            {
+                Opacity = 0,
+                ShowInTaskbar = false
+            };
             detalle.Show();
             var contenido = Assert.Single(detalle.Controls.OfType<TextBox>());
             var imprimir = Assert.Single(detalle.Controls.OfType<Button>());
@@ -138,16 +150,20 @@ public sealed class FormulariosTests : IDisposable
         });
 
     [Fact]
-    public Task AgregarCliente_MuestraElBotonAceptarYRecogeLosDatosAsync() =>
+    public Task MuestraElBotonAceptarYRecogeLosDatosAlAgregarClienteAsync() =>
         EjecutarEnStaAsync(() =>
         {
-            using var formulario = new FormAgregarCliente { Opacity = 0, ShowInTaskbar = false };
+            using var formulario = new FormAgregarCliente
+            {
+                Opacity = 0,
+                ShowInTaskbar = false
+            };
             formulario.Show();
             var aceptar = Assert.IsType<Button>(formulario.AcceptButton);
             Assert.True(formulario.RectangleToScreen(formulario.ClientRectangle).Contains(aceptar.RectangleToScreen(aceptar.ClientRectangle)));
             Assert.Null(formulario.Cliente);
 
-            var nombre = Assert.Single(formulario.Descendientes().OfType<TextBox>(), campo => campo.AccessibleName == "Nombre");
+            var nombre = Assert.Single(formulario.EnumerarDescendientes().OfType<TextBox>(), campo => campo.AccessibleName == "Nombre");
             nombre.Text = "Cliente de prueba";
             aceptar.PerformClick();
 
@@ -169,7 +185,10 @@ public sealed class FormulariosTests : IDisposable
             {
                 resultado.SetException(error);
             }
-        }) { IsBackground = true };
+        })
+        {
+            IsBackground = true
+        };
         hilo.SetApartmentState(ApartmentState.STA);
         hilo.Start();
         return resultado.Task.WaitAsync(TimeSpan.FromSeconds(15));

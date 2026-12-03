@@ -6,53 +6,72 @@ using Contadeki.Models;
 namespace Contadeki;
 
 /// <summary>Gestiona los entornos, los clientes y las facturas de la aplicación.</summary>
-public partial class Form1 : Form
+public partial class FormularioPrincipal : Form
 {
     private readonly BaseDatos _datos;
-    private Entorno? EntornoActivo => comboEntornos.SelectedItem as Entorno;
-    private Cliente? ClienteSeleccionado => listBoxClientes.SelectedItem as Cliente;
+    private Entorno? EntornoActivo => _selectorEntornos.SelectedItem as Entorno;
+    private Cliente? ClienteSeleccionado => _listaClientes.SelectedItem as Cliente;
 
     /// <summary>Abre el formulario con los datos guardados para el usuario de Windows.</summary>
-    public Form1() : this(new BaseDatos(BaseDatos.RutaPredeterminada)) { }
+    public FormularioPrincipal() : this(new BaseDatos(BaseDatos.RutaPredeterminada))
+    {
+    }
 
-    internal Form1(BaseDatos datos, bool inicializada = false)
+    internal FormularioPrincipal(BaseDatos datos, bool inicializada = false)
     {
         _datos = datos;
         InitializeComponent();
 
-        ListControl[] listados = [comboEntornos, listBoxClientes, listBoxFacturas];
+        ListControl[] listados = [_selectorEntornos, _listaClientes, _listaFacturas];
         foreach (var listado in listados)
         {
             listado.FormattingEnabled = true;
             listado.Format += FormatearElemento;
         }
 
-        comboEntornos.SelectedIndexChanged += (_, _) =>
+        _selectorEntornos.SelectedIndexChanged += (_, _) =>
         {
-            if (buscar.TextLength > 0) buscar.Clear();
-            else ActualizarClientes();
+            if (_busquedaClientes.TextLength > 0)
+            {
+                _busquedaClientes.Clear();
+            }
+            else
+            {
+                ActualizarClientes();
+            }
         };
-        buscar.TextChanged += (_, _) => ActualizarClientes();
-        listBoxClientes.SelectedIndexChanged += AlSeleccionarCliente;
-        listBoxFacturas.SelectedIndexChanged += (_, _) => ActualizarVista();
-        imprimir.Click += (_, _) => Exportar(false);
-        pdf.Click += (_, _) => Exportar(true);
-        cobro.Click += (_, _) => EditarCobro();
-        btnCrearEntorno.Click += CrearEntorno;
-        btnModificarEntorno.Click += ModificarEntorno;
-        btnEliminarEntorno.Click += EliminarEntorno;
-        btnAgregarCliente.Click += AgregarCliente;
-        btnQuitarCliente.Click += QuitarCliente;
-        btnAgregarFactura.Click += AgregarFactura;
-        btnVerFactura.Click += VerFactura;
-        btnBorrarFactura.Click += BorrarFactura;
+        _busquedaClientes.TextChanged += (_, _) => ActualizarClientes();
+        _listaClientes.SelectedIndexChanged += ActualizarFacturasAlSeleccionarCliente;
+        _listaFacturas.SelectedIndexChanged += (_, _) => ActualizarVista();
+        _botonImprimir.Click += (_, _) => Exportar(false);
+        _botonDescargarPdf.Click += (_, _) => Exportar(true);
+        _botonEditarCobro.Click += (_, _) => EditarCobro();
+        _botonCrearEntorno.Click += CrearEntorno;
+        _botonModificarEntorno.Click += ModificarEntorno;
+        _botonEliminarEntorno.Click += EliminarEntorno;
+        _botonAgregarCliente.Click += AgregarCliente;
+        _botonQuitarCliente.Click += QuitarCliente;
+        _botonAgregarFactura.Click += AgregarFactura;
+        _botonVerFactura.Click += VerFactura;
+        _botonBorrarFactura.Click += BorrarFactura;
 
         if (System.ComponentModel.LicenseManager.UsageMode != System.ComponentModel.LicenseUsageMode.Designtime)
         {
-            if (!inicializada) _datos.Inicializar();
-            comboEntornos.Items.AddRange(_datos.Cargar());
-            if (comboEntornos.Items.Count > 0) comboEntornos.SelectedIndex = 0;
-            if (comboEntornos.Items.Count == 0) ActualizarClientes();
+            if (!inicializada)
+            {
+                _datos.Inicializar();
+            }
+
+            _selectorEntornos.Items.AddRange(_datos.CargarEntornos());
+            if (_selectorEntornos.Items.Count > 0)
+            {
+                _selectorEntornos.SelectedIndex = 0;
+            }
+
+            if (_selectorEntornos.Items.Count == 0)
+            {
+                ActualizarClientes();
+            }
         }
     }
 
@@ -76,7 +95,11 @@ public partial class Form1 : Form
         int id = 0;
         if (Guardar(() => id = _datos.CrearEntorno(nombre)))
         {
-            comboEntornos.SelectedIndex = comboEntornos.Items.Add(new Entorno { Id = id, Nombre = nombre });
+            _selectorEntornos.SelectedIndex = _selectorEntornos.Items.Add(new Entorno
+            {
+                Id = id,
+                Nombre = nombre
+            });
         }
     }
 
@@ -93,13 +116,17 @@ public partial class Form1 : Form
             return;
         }
 
-        if (!Guardar(() => _datos.RenombrarEntorno(entorno.Id, nombre))) return;
+        if (!Guardar(() => _datos.RenombrarEntorno(entorno.Id, nombre)))
+        {
+            return;
+        }
+
         entorno.Nombre = nombre;
-        var indice = comboEntornos.SelectedIndex;
+        var indice = _selectorEntornos.SelectedIndex;
         // Volver a insertar el elemento actualiza el texto incluso si solo cambian las mayúsculas.
-        comboEntornos.Items.RemoveAt(indice);
-        comboEntornos.Items.Insert(indice, entorno);
-        comboEntornos.SelectedIndex = indice;
+        _selectorEntornos.Items.RemoveAt(indice);
+        _selectorEntornos.Items.Insert(indice, entorno);
+        _selectorEntornos.SelectedIndex = indice;
     }
 
     private void EliminarEntorno(object? sender, EventArgs e)
@@ -110,105 +137,111 @@ public partial class Form1 : Form
             return;
         }
 
-        if (!Guardar(() => _datos.EliminarEntorno(entorno.Id))) return;
-        comboEntornos.SelectedIndex = -1;
-        comboEntornos.Items.Remove(entorno);
-        if (comboEntornos.Items.Count > 0)
+        if (!Guardar(() => _datos.EliminarEntorno(entorno.Id)))
         {
-            comboEntornos.SelectedIndex = 0;
+            return;
+        }
+
+        _selectorEntornos.SelectedIndex = -1;
+        _selectorEntornos.Items.Remove(entorno);
+        if (_selectorEntornos.Items.Count > 0)
+        {
+            _selectorEntornos.SelectedIndex = 0;
         }
     }
 
     private void ActualizarClientes()
     {
-        listBoxClientes.SelectedIndexChanged -= AlSeleccionarCliente;
-        listBoxClientes.BeginUpdate();
+        _listaClientes.SelectedIndexChanged -= ActualizarFacturasAlSeleccionarCliente;
+        _listaClientes.BeginUpdate();
         try
         {
-            listBoxClientes.Items.Clear();
+            _listaClientes.Items.Clear();
             if (EntornoActivo is { } entorno)
             {
                 foreach (var cliente in entorno.Clientes)
                 {
-                    var texto = buscar.Text.Trim();
+                    var texto = _busquedaClientes.Text.Trim();
                     if (cliente.Nombre.Contains(texto, StringComparison.CurrentCultureIgnoreCase) ||
-                        cliente.NIF.Contains(texto, StringComparison.OrdinalIgnoreCase))
-                        listBoxClientes.Items.Add(cliente);
+                        cliente.Nif.Contains(texto, StringComparison.OrdinalIgnoreCase))
+                    {
+                        _listaClientes.Items.Add(cliente);
+                    }
                 }
 
-                if (listBoxClientes.Items.Count > 0)
+                if (_listaClientes.Items.Count > 0)
                 {
-                    listBoxClientes.SelectedIndex = 0;
+                    _listaClientes.SelectedIndex = 0;
                 }
             }
         }
         finally
         {
-            listBoxClientes.EndUpdate();
-            listBoxClientes.SelectedIndexChanged += AlSeleccionarCliente;
+            _listaClientes.EndUpdate();
+            _listaClientes.SelectedIndexChanged += ActualizarFacturasAlSeleccionarCliente;
         }
 
         ActualizarFacturas();
     }
 
-    private void AlSeleccionarCliente(object? sender, EventArgs e) => ActualizarFacturas();
+    private void ActualizarFacturasAlSeleccionarCliente(object? sender, EventArgs e) => ActualizarFacturas();
 
     private void ActualizarFacturas()
     {
-        listBoxFacturas.BeginUpdate();
+        _listaFacturas.BeginUpdate();
         try
         {
-            listBoxFacturas.Items.Clear();
+            _listaFacturas.Items.Clear();
             if (EntornoActivo is { } entorno)
             {
                 var cliente = ClienteSeleccionado;
                 foreach (var factura in entorno.Facturas)
                 {
-                    bool coincide = filtro switch
+                    bool coincide = _filtro switch
                     {
                         "Pagadas" => factura.Pagada == true,
                         "Pendientes" => factura.Pagada == false,
                         "Vencidas" => factura.EstadoCobro == "Vencida",
                         _ => true
                     };
-                    if (coincide && (cliente is null ? string.IsNullOrWhiteSpace(buscar.Text) : factura.ClienteId == cliente.Id))
+                    if (coincide && (cliente is null ? string.IsNullOrWhiteSpace(_busquedaClientes.Text) : factura.ClienteId == cliente.Id))
                     {
-                        listBoxFacturas.Items.Add(factura);
+                        _listaFacturas.Items.Add(factura);
                     }
                 }
 
-                if (listBoxFacturas.Items.Count > 0)
+                if (_listaFacturas.Items.Count > 0)
                 {
-                    listBoxFacturas.SelectedIndex = 0;
+                    _listaFacturas.SelectedIndex = 0;
                 }
             }
         }
         finally
         {
-            listBoxFacturas.EndUpdate();
+            _listaFacturas.EndUpdate();
         }
-        tituloClientes.Text = $"Clientes ({listBoxClientes.Items.Count})";
-        tituloFacturas.Text = $"Facturas ({listBoxFacturas.Items.Count})";
+        _tituloClientes.Text = $"Clientes ({_listaClientes.Items.Count})";
+        _tituloFacturas.Text = $"Facturas ({_listaFacturas.Items.Count})";
         var facturas = EntornoActivo?.Facturas ?? [];
-        var porCobrar = facturas.Where(f => f.Pagada == false).ToList();
-        facturado.Text = $"{facturas.Sum(f => f.Total):C}";
-        pendiente.Text = $"{porCobrar.Sum(f => f.Total):C}";
-        activos.Text = $"{EntornoActivo?.Clientes.Count ?? 0}";
-        notaFacturado.Text = facturas.Count == 1 ? "1 factura en total" : $"{facturas.Count} facturas en total";
-        notaPendiente.Text = $"{porCobrar.Count} por cobrar";
-        notaActivos.Text = $"{porCobrar.Count(f => f.EstadoCobro == "Vencida")} facturas vencidas";
-        seleccionado.Text = ClienteSeleccionado?.Nombre ?? "";
-        listBoxClientes.Invalidate();
+        var porCobrar = facturas.Where(factura => factura.Pagada == false).ToList();
+        _facturado.Text = $"{facturas.Sum(factura => factura.Total):C}";
+        _pendiente.Text = $"{porCobrar.Sum(factura => factura.Total):C}";
+        _activos.Text = $"{EntornoActivo?.Clientes.Count ?? 0}";
+        _notaFacturado.Text = facturas.Count == 1 ? "1 factura en total" : $"{facturas.Count} facturas en total";
+        _notaPendiente.Text = $"{porCobrar.Count} por cobrar";
+        _notaActivos.Text = $"{porCobrar.Count(factura => factura.EstadoCobro == "Vencida")} facturas vencidas";
+        _nombreClienteSeleccionado.Text = ClienteSeleccionado?.Nombre ?? "";
+        _listaClientes.Invalidate();
         ActualizarVista();
     }
 
     private void ActualizarVista()
     {
-        btnAgregarCliente.Enabled = btnModificarEntorno.Enabled = btnEliminarEntorno.Enabled = EntornoActivo is not null;
-        btnQuitarCliente.Enabled = btnAgregarFactura.Enabled = ClienteSeleccionado is not null;
-        var factura = listBoxFacturas.SelectedItem as Factura;
-        btnVerFactura.Enabled = btnBorrarFactura.Enabled = imprimir.Enabled = pdf.Enabled = cobro.Enabled = factura is not null;
-        tituloVista.Text = factura is null ? "Vista previa" : $"Vista previa · Factura #{factura.Id}";
+        _botonAgregarCliente.Enabled = _botonModificarEntorno.Enabled = _botonEliminarEntorno.Enabled = EntornoActivo is not null;
+        _botonQuitarCliente.Enabled = _botonAgregarFactura.Enabled = ClienteSeleccionado is not null;
+        var factura = _listaFacturas.SelectedItem as Factura;
+        _botonVerFactura.Enabled = _botonBorrarFactura.Enabled = _botonImprimir.Enabled = _botonDescargarPdf.Enabled = _botonEditarCobro.Enabled = factura is not null;
+        _tituloVista.Text = factura is null ? "Vista previa" : $"Vista previa · Factura #{factura.Id}";
         MostrarHoja(factura);
     }
 
@@ -224,7 +257,9 @@ public partial class Form1 : Form
         formulario.FormClosing += (_, cierre) =>
         {
             if (formulario.DialogResult == DialogResult.OK && formulario.Cliente is { } cliente)
+            {
                 cierre.Cancel = !Guardar(() => cliente.Id = _datos.CrearCliente(entorno.Id, cliente));
+            }
         };
         if (formulario.ShowDialog(this) == DialogResult.OK && formulario.Cliente is { } nuevo)
         {
@@ -255,7 +290,11 @@ public partial class Form1 : Form
 
         if (ConfirmarEliminacion($"¿Seguro que desea eliminar el cliente '{cliente.Nombre}'?"))
         {
-            if (!Guardar(() => _datos.EliminarCliente(entorno.Id, cliente.Id))) return;
+            if (!Guardar(() => _datos.EliminarCliente(entorno.Id, cliente.Id)))
+            {
+                return;
+            }
+
             entorno.Clientes.Remove(cliente);
             ActualizarClientes();
         }
@@ -279,7 +318,9 @@ public partial class Form1 : Form
         formulario.FormClosing += (_, cierre) =>
         {
             if (formulario.DialogResult == DialogResult.OK && formulario.Factura is { } factura)
+            {
                 cierre.Cancel = !Guardar(() => factura.Id = _datos.CrearFactura(entorno.Id, factura));
+            }
         };
         if (formulario.ShowDialog(this) == DialogResult.OK && formulario.Factura is { } nueva)
         {
@@ -296,7 +337,7 @@ public partial class Form1 : Form
             return;
         }
 
-        if (listBoxFacturas.SelectedItem is not Factura factura)
+        if (_listaFacturas.SelectedItem is not Factura factura)
         {
             MessageBox.Show(this, "Selecciona una factura para ver los detalles.");
             return;
@@ -320,7 +361,7 @@ public partial class Form1 : Form
             return;
         }
 
-        if (listBoxFacturas.SelectedItem is not Factura factura)
+        if (_listaFacturas.SelectedItem is not Factura factura)
         {
             MessageBox.Show(this, "Selecciona una factura para borrar.");
             return;
@@ -328,7 +369,11 @@ public partial class Form1 : Form
 
         if (ConfirmarEliminacion($"¿Seguro que desea borrar la factura #{factura.Id}?"))
         {
-            if (!Guardar(() => _datos.EliminarFactura(entorno.Id, factura.Id))) return;
+            if (!Guardar(() => _datos.EliminarFactura(entorno.Id, factura.Id)))
+            {
+                return;
+            }
+
             entorno.Facturas.Remove(factura);
             ActualizarFacturas();
         }

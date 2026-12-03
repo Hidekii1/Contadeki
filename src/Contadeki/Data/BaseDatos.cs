@@ -10,30 +10,36 @@ internal sealed class BaseDatos(string ruta)
 
     private readonly string _conexion = new SqliteConnectionStringBuilder
     {
-        DataSource = ruta, ForeignKeys = true, Pooling = false, DefaultTimeout = 5
+        DataSource = ruta,
+        ForeignKeys = true,
+        Pooling = false,
+        DefaultTimeout = 5
     }.ToString();
 
     internal void Inicializar()
     {
         Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(ruta))!);
-        EnTransaccion(tx =>
+        EjecutarEnTransaccion(transaccion =>
         {
-            using var version = Comando(tx, "PRAGMA user_version");
+            using var version = CrearComando(transaccion, "PRAGMA user_version");
             switch ((long)version.ExecuteScalar()!)
             {
-                case 3: return 0;
+                case 3:
+                    return 0;
                 case 2:
-                    AgregarConfiguracion(tx);
+                    AgregarConfiguracion(transaccion);
                     return 0;
                 case 1:
-                    AgregarDatosFacturacion(tx);
-                    AgregarConfiguracion(tx);
+                    AgregarDatosFacturacion(transaccion);
+                    AgregarConfiguracion(transaccion);
                     return 0;
-                case 0: break;
-                default: throw new InvalidDataException("Versión de la base de datos incompatible.");
+                case 0:
+                    break;
+                default:
+                    throw new InvalidDataException("Versión de la base de datos incompatible.");
             }
 
-            using var esquema = Comando(tx, """
+            using var esquema = CrearComando(transaccion, """
                 CREATE TABLE Entornos (
                     Id INTEGER PRIMARY KEY AUTOINCREMENT, Nombre TEXT NOT NULL,
                     UltimoCliente INTEGER NOT NULL DEFAULT 0, UltimaFactura INTEGER NOT NULL DEFAULT 0);
@@ -56,15 +62,15 @@ internal sealed class BaseDatos(string ruta)
                     FOREIGN KEY (EntornoId, FacturaId) REFERENCES Facturas ON DELETE CASCADE);
                 """);
             esquema.ExecuteNonQuery();
-            AgregarDatosFacturacion(tx);
-            AgregarConfiguracion(tx);
+            AgregarDatosFacturacion(transaccion);
+            AgregarConfiguracion(transaccion);
             return 0;
         });
     }
 
-    private static void AgregarDatosFacturacion(SqliteTransaction tx)
+    private static void AgregarDatosFacturacion(SqliteTransaction transaccion)
     {
-        using var cmd = Comando(tx, """
+        using var comando = CrearComando(transaccion, """
             ALTER TABLE Facturas ADD COLUMN Emisor TEXT;
             ALTER TABLE Facturas ADD COLUMN NifEmisor TEXT;
             ALTER TABLE Facturas ADD COLUMN DireccionEmisor TEXT;
@@ -75,93 +81,122 @@ internal sealed class BaseDatos(string ruta)
                 FOREIGN KEY (EntornoId, FacturaId) REFERENCES Facturas ON DELETE CASCADE);
             PRAGMA user_version = 2;
             """);
-        cmd.ExecuteNonQuery();
+        comando.ExecuteNonQuery();
     }
 
-    private static void AgregarConfiguracion(SqliteTransaction tx)
+    private static void AgregarConfiguracion(SqliteTransaction transaccion)
     {
-        using var cmd = Comando(tx, """
+        using var comando = CrearComando(transaccion, """
             ALTER TABLE Entornos ADD COLUMN Logo BLOB;
             CREATE TABLE Configuracion (Id INTEGER PRIMARY KEY CHECK(Id=1), Tema INTEGER NOT NULL);
             INSERT INTO Configuracion VALUES (1, $sistema);
             PRAGMA user_version=3;
             """, ("sistema", (int)SystemColorMode.System));
-        cmd.ExecuteNonQuery();
+        comando.ExecuteNonQuery();
     }
 
-    internal SystemColorMode LeerTema() => EnTransaccion(tx =>
+    internal SystemColorMode LeerTema() => EjecutarEnTransaccion(transaccion =>
     {
-        using var cmd = Comando(tx, "SELECT Tema FROM Configuracion WHERE Id=1");
-        return (SystemColorMode)Convert.ToInt32(cmd.ExecuteScalar());
+        using var comando = CrearComando(transaccion, "SELECT Tema FROM Configuracion WHERE Id=1");
+        return (SystemColorMode)Convert.ToInt32(comando.ExecuteScalar());
     }, lectura: true);
 
     internal void GuardarConfiguracion(SystemColorMode tema, int? entornoModificado, byte[]? logo) =>
-        EnTransaccion(tx =>
+        EjecutarEnTransaccion(transaccion =>
         {
             if (entornoModificado is int id)
             {
-                using var cambio = Comando(tx, "UPDATE Entornos SET Logo=$logo WHERE Id=$id", ("id", id), ("logo", logo));
-                if (cambio.ExecuteNonQuery() != 1) throw new InvalidOperationException("El entorno ya no existe.");
+                using var cambio = CrearComando(transaccion, "UPDATE Entornos SET Logo=$logo WHERE Id=$id", ("id", id), ("logo", logo));
+                if (cambio.ExecuteNonQuery() != 1)
+                {
+                    throw new InvalidOperationException("El entorno ya no existe.");
+                }
             }
-            using var cmd = Comando(tx, "UPDATE Configuracion SET Tema=$tema WHERE Id=1", ("tema", (int)tema));
-            return cmd.ExecuteNonQuery();
+            using var comando = CrearComando(transaccion, "UPDATE Configuracion SET Tema=$tema WHERE Id=1", ("tema", (int)tema));
+            return comando.ExecuteNonQuery();
         });
 
-    internal Entorno[] Cargar() => EnTransaccion(tx =>
+    internal Entorno[] CargarEntornos() => EjecutarEnTransaccion(transaccion =>
     {
         var entornos = new Dictionary<int, Entorno>();
-        Leer(tx, "SELECT Id, Nombre, Logo FROM Entornos ORDER BY Id", r =>
+        Leer(transaccion, "SELECT Id, Nombre, Logo FROM Entornos ORDER BY Id", lector =>
         {
-            var entorno = new Entorno { Id = r.GetInt32(0), Nombre = r.GetString(1), Logo = r.IsDBNull(2) ? null : (byte[])r[2] };
+            var entorno = new Entorno
+            {
+                Id = lector.GetInt32(0),
+                Nombre = lector.GetString(1),
+                Logo = lector.IsDBNull(2) ? null : (byte[])lector[2]
+            };
             entornos.Add(entorno.Id, entorno);
         });
-        Leer(tx, """
+        Leer(transaccion, """
             SELECT EntornoId, Id, Nombre, Telefono1, Telefono2, Email, Direccion, NIF
             FROM Clientes ORDER BY EntornoId, Id
-            """, r => entornos[r.GetInt32(0)].Clientes.Add(new Cliente
+            """, lector => entornos[lector.GetInt32(0)].Clientes.Add(new Cliente
         {
-            Id = r.GetInt32(1), Nombre = r.GetString(2), Telefono1 = r.GetString(3),
-            Telefono2 = TextoOpcional(r, 4), Email = TextoOpcional(r, 5), Direccion = r.GetString(6), NIF = r.GetString(7)
+            Id = lector.GetInt32(1),
+            Nombre = lector.GetString(2),
+            Telefono1 = lector.GetString(3),
+            Telefono2 = LeerTextoOpcional(lector, 4),
+            Email = LeerTextoOpcional(lector, 5),
+            Direccion = lector.GetString(6),
+            Nif = lector.GetString(7)
         }));
         var lineas = new Dictionary<(int Entorno, int Factura), List<LineaFactura>>();
-        Leer(tx, """
+        Leer(transaccion, """
             SELECT f.EntornoId, Id, ClienteId, FechaEntrada, FechaSalida, NumeroAlbaran, Nombre, Direccion,
                    Telefono1, Telefono2, NIF, Marca, Modelo, SintomasObservados, ManoObra, Material, Notas,
                    c.Pagada, c.Vencimiento, Emisor, NifEmisor, DireccionEmisor, FormaPago, Iban
             FROM Facturas f LEFT JOIN Cobros c ON c.EntornoId=f.EntornoId AND c.FacturaId=f.Id
             ORDER BY f.EntornoId, Id
-            """, r =>
+            """, lector =>
         {
             var conceptos = new List<LineaFactura>();
-            lineas.Add((r.GetInt32(0), r.GetInt32(1)), conceptos);
-            entornos[r.GetInt32(0)].Facturas.Add(new Factura
+            lineas.Add((lector.GetInt32(0), lector.GetInt32(1)), conceptos);
+            entornos[lector.GetInt32(0)].Facturas.Add(new Factura
             {
-                Id = r.GetInt32(1), ClienteId = r.GetInt32(2), FechaEntrada = DateTime.FromBinary(r.GetInt64(3)),
-                FechaSalida = DateTime.FromBinary(r.GetInt64(4)), NumeroAlbaran = r.GetString(5),
-                Nombre = r.GetString(6), Direccion = r.GetString(7), Telefono1 = r.GetString(8),
-                Telefono2 = TextoOpcional(r, 9), NIF = r.GetString(10), Marca = TextoOpcional(r, 11),
-                Modelo = r.GetString(12), SintomasObservados = r.GetString(13), ManoObra = r.GetDecimal(14),
-                Material = r.GetDecimal(15), Notas = TextoOpcional(r, 16), Lineas = conceptos,
-                Pagada = r.IsDBNull(17) ? null : r.GetBoolean(17),
-                Vencimiento = r.IsDBNull(18) ? null : DateTime.FromBinary(r.GetInt64(18)),
-                Emisor = TextoOpcional(r, 19), NifEmisor = TextoOpcional(r, 20), DireccionEmisor = TextoOpcional(r, 21),
-                FormaPago = TextoOpcional(r, 22), Iban = TextoOpcional(r, 23)
+                Id = lector.GetInt32(1),
+                ClienteId = lector.GetInt32(2),
+                FechaEntrada = DateTime.FromBinary(lector.GetInt64(3)),
+                FechaSalida = DateTime.FromBinary(lector.GetInt64(4)),
+                NumeroAlbaran = lector.GetString(5),
+                Nombre = lector.GetString(6),
+                Direccion = lector.GetString(7),
+                Telefono1 = lector.GetString(8),
+                Telefono2 = LeerTextoOpcional(lector, 9),
+                Nif = lector.GetString(10),
+                Marca = LeerTextoOpcional(lector, 11),
+                Modelo = lector.GetString(12),
+                SintomasObservados = lector.GetString(13),
+                ManoObra = lector.GetDecimal(14),
+                Material = lector.GetDecimal(15),
+                Notas = LeerTextoOpcional(lector, 16),
+                Lineas = conceptos,
+                Pagada = lector.IsDBNull(17) ? null : lector.GetBoolean(17),
+                Vencimiento = lector.IsDBNull(18) ? null : DateTime.FromBinary(lector.GetInt64(18)),
+                Emisor = LeerTextoOpcional(lector, 19),
+                NifEmisor = LeerTextoOpcional(lector, 20),
+                DireccionEmisor = LeerTextoOpcional(lector, 21),
+                FormaPago = LeerTextoOpcional(lector, 22),
+                Iban = LeerTextoOpcional(lector, 23)
             });
         });
-        Leer(tx, """
+        Leer(transaccion, """
             SELECT EntornoId, FacturaId, Descripcion, Cantidad, Precio FROM LineasFactura
             ORDER BY EntornoId, FacturaId, Posicion
-            """, r => lineas[(r.GetInt32(0), r.GetInt32(1))].Add(new LineaFactura
+            """, lector => lineas[(lector.GetInt32(0), lector.GetInt32(1))].Add(new LineaFactura
         {
-            Descripcion = TextoOpcional(r, 2), Cantidad = r.GetInt32(3), Precio = r.GetDecimal(4)
+            Descripcion = LeerTextoOpcional(lector, 2),
+            Cantidad = lector.GetInt32(3),
+            Precio = lector.GetDecimal(4)
         }));
         return entornos.Values.ToArray();
     }, lectura: true);
 
-    internal int CrearEntorno(string nombre) => EnTransaccion(tx =>
+    internal int CrearEntorno(string nombre) => EjecutarEnTransaccion(transaccion =>
     {
-        using var cmd = Comando(tx, "INSERT INTO Entornos (Nombre) VALUES ($nombre) RETURNING Id", ("nombre", nombre));
-        return checked((int)(long)cmd.ExecuteScalar()!);
+        using var comando = CrearComando(transaccion, "INSERT INTO Entornos (Nombre) VALUES ($nombre) RETURNING Id", ("nombre", nombre));
+        return checked((int)(long)comando.ExecuteScalar()!);
     });
 
     internal void RenombrarEntorno(int id, string nombre) =>
@@ -175,114 +210,123 @@ internal sealed class BaseDatos(string ruta)
     internal void EliminarFactura(int entorno, int id) =>
         CambiarFila("DELETE FROM Facturas WHERE EntornoId=$entorno AND Id=$id", ("entorno", entorno), ("id", id));
 
-    internal int CrearCliente(int entorno, Cliente cliente) => EnTransaccion(tx =>
+    internal int CrearCliente(int entorno, Cliente cliente) => EjecutarEnTransaccion(transaccion =>
     {
-        using var numero = Comando(tx, """
+        using var numero = CrearComando(transaccion, """
             UPDATE Entornos SET UltimoCliente=UltimoCliente+1 WHERE Id=$entorno RETURNING UltimoCliente
             """, ("entorno", entorno));
         var id = LeerNumero(numero);
-        InsertarCliente(tx, entorno, id, cliente);
+        InsertarCliente(transaccion, entorno, id, cliente);
         return id;
     });
 
-    private static void InsertarCliente(SqliteTransaction tx, int entorno, int id, Cliente c)
+    private static void InsertarCliente(SqliteTransaction transaccion, int entorno, int id, Cliente cliente)
     {
-        using var cmd = Comando(tx, """
+        using var comando = CrearComando(transaccion, """
             INSERT INTO Clientes (EntornoId, Id, Nombre, Telefono1, Telefono2, Email, Direccion, NIF)
             VALUES ($entorno, $id, $nombre, $tel1, $tel2, $email, $direccion, $nif)
-            """, ("entorno", entorno), ("id", id), ("nombre", c.Nombre), ("tel1", c.Telefono1),
-            ("tel2", c.Telefono2), ("email", c.Email), ("direccion", c.Direccion), ("nif", c.NIF));
-        cmd.ExecuteNonQuery();
+            """, ("entorno", entorno), ("id", id), ("nombre", cliente.Nombre), ("tel1", cliente.Telefono1),
+            ("tel2", cliente.Telefono2), ("email", cliente.Email), ("direccion", cliente.Direccion), ("nif", cliente.Nif));
+        comando.ExecuteNonQuery();
     }
 
-    internal int CrearFactura(int entorno, Factura factura) => EnTransaccion(tx =>
+    internal int CrearFactura(int entorno, Factura factura) => EjecutarEnTransaccion(transaccion =>
     {
-        using var numero = Comando(tx, """
+        using var numero = CrearComando(transaccion, """
             UPDATE Entornos SET UltimaFactura=UltimaFactura+1 WHERE Id=$entorno RETURNING UltimaFactura
             """, ("entorno", entorno));
         var id = LeerNumero(numero);
-        InsertarFactura(tx, entorno, id, factura);
+        InsertarFactura(transaccion, entorno, id, factura);
         return id;
     });
 
-    private static void InsertarFactura(SqliteTransaction tx, int entorno, int id, Factura f)
+    private static void InsertarFactura(SqliteTransaction transaccion, int entorno, int id, Factura factura)
     {
-        using var cmd = Comando(tx, """
+        using var comando = CrearComando(transaccion, """
             INSERT INTO Facturas (EntornoId, Id, ClienteId, FechaEntrada, FechaSalida, NumeroAlbaran, Nombre,
                 Direccion, Telefono1, Telefono2, NIF, Marca, Modelo, SintomasObservados, ManoObra, Material, Notas,
                 Emisor, NifEmisor, DireccionEmisor, FormaPago, Iban)
             VALUES ($entorno, $id, $cliente, $entrada, $salida, $albaran, $nombre, $direccion, $tel1, $tel2,
                 $nif, $marca, $modelo, $sintomas, $manoObra, $material, $notas, $emisor, $nifEmisor, $direccionEmisor, $formaPago, $iban)
-            """, ("entorno", entorno), ("id", id), ("cliente", f.ClienteId), ("entrada", f.FechaEntrada.ToBinary()),
-            ("salida", f.FechaSalida.ToBinary()), ("albaran", f.NumeroAlbaran), ("nombre", f.Nombre),
-            ("direccion", f.Direccion), ("tel1", f.Telefono1), ("tel2", f.Telefono2), ("nif", f.NIF),
-            ("marca", f.Marca), ("modelo", f.Modelo), ("sintomas", f.SintomasObservados),
-            ("manoObra", f.ManoObra), ("material", f.Material), ("notas", f.Notas),
-            ("emisor", f.Emisor), ("nifEmisor", f.NifEmisor), ("direccionEmisor", f.DireccionEmisor),
-            ("formaPago", f.FormaPago), ("iban", f.Iban));
-        cmd.ExecuteNonQuery();
-        for (var i = 0; i < f.Lineas.Count; i++)
+            """, ("entorno", entorno), ("id", id), ("cliente", factura.ClienteId), ("entrada", factura.FechaEntrada.ToBinary()),
+            ("salida", factura.FechaSalida.ToBinary()), ("albaran", factura.NumeroAlbaran), ("nombre", factura.Nombre),
+            ("direccion", factura.Direccion), ("tel1", factura.Telefono1), ("tel2", factura.Telefono2), ("nif", factura.Nif),
+            ("marca", factura.Marca), ("modelo", factura.Modelo), ("sintomas", factura.SintomasObservados),
+            ("manoObra", factura.ManoObra), ("material", factura.Material), ("notas", factura.Notas),
+            ("emisor", factura.Emisor), ("nifEmisor", factura.NifEmisor), ("direccionEmisor", factura.DireccionEmisor),
+            ("formaPago", factura.FormaPago), ("iban", factura.Iban));
+        comando.ExecuteNonQuery();
+        for (var i = 0; i < factura.Lineas.Count; i++)
         {
-            var linea = f.Lineas[i];
-            using var concepto = Comando(tx, """
+            var linea = factura.Lineas[i];
+            using var concepto = CrearComando(transaccion, """
                 INSERT INTO LineasFactura (EntornoId, FacturaId, Posicion, Descripcion, Cantidad, Precio)
                 VALUES ($entorno, $id, $posicion, $descripcion, $cantidad, $precio)
                 """, ("entorno", entorno), ("id", id), ("posicion", i), ("descripcion", linea.Descripcion),
                 ("cantidad", linea.Cantidad), ("precio", linea.Precio));
             concepto.ExecuteNonQuery();
         }
-        if (f.Pagada is bool pagada) GuardarCobro(tx, entorno, id, pagada, f.Vencimiento);
+        if (factura.Pagada is bool pagada)
+        {
+            GuardarCobro(transaccion, entorno, id, pagada, factura.Vencimiento);
+        }
     }
 
     internal void GuardarCobro(int entorno, int factura, bool pagada, DateTime? vencimiento) =>
-        EnTransaccion(tx => GuardarCobro(tx, entorno, factura, pagada, vencimiento));
+        EjecutarEnTransaccion(transaccion => GuardarCobro(transaccion, entorno, factura, pagada, vencimiento));
 
-    private static int GuardarCobro(SqliteTransaction tx, int entorno, int factura, bool pagada, DateTime? vencimiento)
+    private static int GuardarCobro(SqliteTransaction transaccion, int entorno, int factura, bool pagada, DateTime? vencimiento)
     {
-        using var cmd = Comando(tx, """
+        using var comando = CrearComando(transaccion, """
             INSERT INTO Cobros (EntornoId, FacturaId, Pagada, Vencimiento) VALUES ($e, $f, $p, $v)
             ON CONFLICT(EntornoId, FacturaId) DO UPDATE SET Pagada=excluded.Pagada, Vencimiento=excluded.Vencimiento
             """, ("e", entorno), ("f", factura), ("p", pagada), ("v", vencimiento?.Date.ToBinary()));
-        return cmd.ExecuteNonQuery();
+        return comando.ExecuteNonQuery();
     }
 
-    private static int LeerNumero(SqliteCommand cmd) => cmd.ExecuteScalar() is long numero
+    private static int LeerNumero(SqliteCommand comando) => comando.ExecuteScalar() is long numero
         ? checked((int)numero) : throw new InvalidOperationException("El entorno ya no existe.");
 
     private void CambiarFila(string sql, params (string Nombre, object? Valor)[] parametros) =>
-        EnTransaccion(tx =>
+        EjecutarEnTransaccion(transaccion =>
         {
-            using var cmd = Comando(tx, sql, parametros);
-            return cmd.ExecuteNonQuery() == 1 ? 1 : throw new InvalidOperationException("El registro ya no existe.");
+            using var comando = CrearComando(transaccion, sql, parametros);
+            return comando.ExecuteNonQuery() == 1 ? 1 : throw new InvalidOperationException("El registro ya no existe.");
         });
 
-    private static string? TextoOpcional(SqliteDataReader r, int columna) =>
-        r.IsDBNull(columna) ? null : r.GetString(columna);
+    private static string? LeerTextoOpcional(SqliteDataReader lector, int columna) =>
+        lector.IsDBNull(columna) ? null : lector.GetString(columna);
 
-    private static void Leer(SqliteTransaction tx, string sql, Action<SqliteDataReader> fila)
+    private static void Leer(SqliteTransaction transaccion, string sql, Action<SqliteDataReader> fila)
     {
-        using var cmd = Comando(tx, sql);
-        using var reader = cmd.ExecuteReader();
-        while (reader.Read()) fila(reader);
+        using var comando = CrearComando(transaccion, sql);
+        using var lector = comando.ExecuteReader();
+        while (lector.Read())
+        {
+            fila(lector);
+        }
     }
 
-    private static SqliteCommand Comando(SqliteTransaction tx, string sql, params (string Nombre, object? Valor)[] parametros)
+    private static SqliteCommand CrearComando(SqliteTransaction transaccion, string sql, params (string Nombre, object? Valor)[] parametros)
     {
-        var cmd = tx.Connection!.CreateCommand();
-        cmd.Transaction = tx;
-        cmd.CommandText = sql;
+        var comando = transaccion.Connection!.CreateCommand();
+        comando.Transaction = transaccion;
+        comando.CommandText = sql;
         foreach (var (nombre, valor) in parametros)
-            cmd.Parameters.AddWithValue("$" + nombre, valor ?? DBNull.Value);
-        return cmd;
+        {
+            comando.Parameters.AddWithValue("$" + nombre, valor ?? DBNull.Value);
+        }
+
+        return comando;
     }
 
-    private T EnTransaccion<T>(Func<SqliteTransaction, T> accion, bool lectura = false)
+    private T EjecutarEnTransaccion<T>(Func<SqliteTransaction, T> accion, bool lectura = false)
     {
         using var conexion = new SqliteConnection(_conexion);
         conexion.Open();
-        using var tx = conexion.BeginTransaction(deferred: lectura);
-        var resultado = accion(tx);
-        tx.Commit();
+        using var transaccion = conexion.BeginTransaction(deferred: lectura);
+        var resultado = accion(transaccion);
+        transaccion.Commit();
         return resultado;
     }
 }

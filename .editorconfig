@@ -1,0 +1,45 @@
+root = true
+
+[*.{cs,csproj,props,slnx}]
+indent_style = space
+indent_size = 4
+tab_width = 4
+
+[*.cs]
+csharp_new_line_before_open_brace = all
+csharp_prefer_braces = true
+csharp_preserve_single_line_blocks = false
+csharp_preserve_single_line_statements = false
+
+dotnet_diagnostic.IDE0055.severity = warning
+dotnet_diagnostic.IDE0011.severity = warning
+dotnet_diagnostic.IDE1006.severity = warning
+
+dotnet_naming_rule.interfaces.symbols = interfaces
+dotnet_naming_rule.interfaces.style = interface_name
+dotnet_naming_rule.interfaces.severity = warning
+dotnet_naming_symbols.interfaces.applicable_kinds = interface
+dotnet_naming_style.interface_name.required_prefix = I
+dotnet_naming_style.interface_name.capitalization = pascal_case
+
+dotnet_naming_rule.types_and_members.symbols = types_and_members
+dotnet_naming_rule.types_and_members.style = pascal
+dotnet_naming_rule.types_and_members.severity = warning
+dotnet_naming_symbols.types_and_members.applicable_kinds = namespace, class, struct, enum, delegate, method, local_function, property
+dotnet_naming_style.pascal.capitalization = pascal_case
+
+dotnet_naming_rule.constants.symbols = constants
+dotnet_naming_rule.constants.style = pascal
+dotnet_naming_rule.constants.severity = warning
+dotnet_naming_symbols.constants.applicable_kinds = field, local
+dotnet_naming_symbols.constants.required_modifiers = const
+
+dotnet_naming_rule.variables.symbols = variables
+dotnet_naming_rule.variables.style = camel
+dotnet_naming_rule.variables.severity = warning
+dotnet_naming_symbols.variables.applicable_kinds = local, parameter
+dotnet_naming_style.camel.capitalization = camel_case
+
+# La interfaz de este formulario se mantiene a mano.
+[FormularioPrincipal.Designer.cs]
+generated_code = false
